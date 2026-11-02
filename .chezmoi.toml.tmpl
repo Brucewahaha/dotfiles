@@ -1,10 +1,27 @@
-{{- $choices := list "sway" "niri" "all" "core" -}}
-{{- $profile := promptChoiceOnce . "desktopProfile" "Desktop profile" $choices "sway" -}}
+{{- $choices := list "core" "sway" "niri" "all" -}}
+{{- $profile := promptChoiceOnce . "desktopProfile" "Desktop profile (core = no desktop)" $choices "core" -}}
+{{- $components := dict -}}
+{{- range $name := list "zsh" "tmux" "vim" "nvim" "kitty" "zathura" "xfce" "lightdm" "backup" -}}
+{{- $enabled := promptBoolOnce $ (printf "enable_%s" $name) (printf "Configure %s?" $name) false -}}
+{{- $_ := set $components $name $enabled -}}
+{{- end -}}
+{{- $plugins := promptBoolOnce . "installPlugins" "Install selected Zsh/tmux plugins on apply (network; Zsh may install git/zsh)?" false -}}
+{{- $tools := false -}}
+{{- if get $components "zsh" -}}
+{{- $tools = promptBoolOnce . "installZshTools" "Also install optional Zsh CLI tools (bat, fzf, zoxide, etc.)?" false -}}
+{{- end -}}
 umask = 0o022
 
+{{ if get $components "zsh" -}}
 [cd]
 command = "zsh"
 args = ["-i"]
+{{ end }}
 
 [data]
 desktopProfile = {{ $profile | quote }}
+installPlugins = {{ $plugins }}
+installZshTools = {{ $tools }}
+{{ range $name, $enabled := $components -}}
+enable_{{ $name }} = {{ $enabled }}
+{{ end -}}

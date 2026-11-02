@@ -1,0 +1,73 @@
+" ============================================================
+" 轻量 Vim 配置（无插件，面向配置修改与小脚本编写）
+" ============================================================
+
+" ---- 基础行为 ----
+set nocompatible            " 不使用 vi 兼容模式，启用 Vim 增强功能
+set history=200             " 命令历史保留 200 条
+
+" ---- 界面显示 ----
+syntax on                   " 语法高亮
+set number                  " 显示绝对行号
+set relativenumber          " 同时显示相对行号（便于跳转）
+set ruler                   " 右下角显示光标位置
+set showmode                " 左下角显示当前模式
+set showcmd                 " 底部显示未完成的命令
+set wildmenu                " 命令行补全时以菜单形式列出候选
+set scrolloff=5             " 光标距上下边缘保留 5 行
+set showmatch               " 输入括号时短暂跳显匹配的另一侧
+
+" ---- 编辑行为 ----
+set backspace=indent,eol,start  " 允许退格跨越缩进、行尾和插入起点
+set autoindent               " 新行自动继承上一行缩进（只出现一次）
+set autoread                 " 文件在外部被修改时自动重新读取
+set mouse=a                  " 全模式启用鼠标（点击定位、选择、滚动）
+
+" ---- 缩进（写小脚本够用） ----
+set tabstop=4               " Tab 显示宽度为 4 列
+set shiftwidth=4            " 自动缩进 / >> << 使用 4 空格
+set expandtab               " Tab 转换为空格
+
+" ---- 搜索 ----
+set incsearch               " 输入搜索时实时匹配
+set ignorecase              " 搜索默认忽略大小写
+set smartcase               " 含大写字母时自动转为大小写敏感
+
+" ---- 编码（统一 UTF-8，兼容中文文件） ----
+set encoding=utf-8
+set fileencodings=utf-8,gbk,gb2312,gb18030,latin-1
+
+" ---- 行号颜色 ----
+highlight LineNr ctermfg=242 ctermbg=NONE cterm=NONE
+highlight CursorLineNr ctermfg=244 ctermbg=NONE cterm=NONE
+
+" ---- 当前行高亮 ----
+set cursorline              " 高亮光标所在行
+" 以下颜色为可选微调，按终端效果取舍
+highlight CursorLine cterm=NONE ctermbg=236 guibg=#333333
+
+" ---- 光标形状：普通模式方块 / 插入模式竖线 ----
+set ttimeout                " 启用按键/转义序列超时
+set ttimeoutlen=1           " 极短超时，避免 Esc 后光标形状切换滞后
+let &t_SI = "\<Esc>[6 q"    " 插入模式：竖线
+let &t_EI = "\<Esc>[2 q"    " 普通模式：方块
+autocmd VimEnter * normal :
+
+" ---- 系统剪贴板 ----
+" 前提：Vim 带 +clipboard 特性（:echo has('clipboard') 返回 1）
+if has('clipboard')
+    set clipboard^=unnamedplus
+endif
+
+" ---- SSH / 远程回退：Vim 9.1+ 自带的 osc52（非第三方插件） ----
+if has('patch-9.1.0000') || has('nvim-0.10')
+    silent! packadd osc52
+    set clipmethod+=osc52
+endif
+
+" ---- 轻量快捷键：jj 代替 Esc ----
+inoremap jj <Esc>
+
+" ---- 状态栏 ----
+set statusline=%F%m%r%h%w\ [FORMAT=%{&ff}]\ [TYPE=%Y]\ [POS=%l,%v][%p%%]\ %{strftime(\"%d/%m/%y\ -\ %H:%M\")}
+

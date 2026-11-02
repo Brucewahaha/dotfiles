@@ -25,12 +25,17 @@ can_install_system_packages() {
         return 0
     fi
 
-    command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1
+    command -v sudo >/dev/null 2>&1 || return 1
+    if [ -t 0 ]; then
+        sudo -v
+    else
+        sudo -n true >/dev/null 2>&1
+    fi
 }
 
 detect_system_manager() {
     if ! can_install_system_packages; then
-        printf '%s\n' 'info: no root or passwordless sudo; skipping system package managers' >&2
+        printf '%s\n' 'info: no usable root/sudo access; skipping system package managers' >&2
         return
     fi
 
@@ -155,8 +160,9 @@ install_core() {
         plugin_dir="$HOME/.config/zsh/plugins"
         omz_dir="$HOME/.oh-my-zsh"
         theme_dir="$omz_dir/custom/themes"
-        if mkdir -p "$plugin_dir" "$theme_dir"; then
+        if mkdir -p "$plugin_dir"; then
             ensure_git_repo https://github.com/ohmyzsh/ohmyzsh.git "$omz_dir" || CORE_FAILED=1
+            mkdir -p "$theme_dir" || CORE_FAILED=1
             ensure_git_repo https://github.com/zsh-users/zsh-autosuggestions.git "$plugin_dir/zsh-autosuggestions" || CORE_FAILED=1
             ensure_git_repo https://github.com/zsh-users/zsh-syntax-highlighting.git "$plugin_dir/zsh-syntax-highlighting" || CORE_FAILED=1
             ensure_git_repo https://github.com/romkatv/powerlevel10k.git "$theme_dir/powerlevel10k" || CORE_FAILED=1
@@ -210,6 +216,7 @@ main() {
 
     if [ -n "$MISSING_DEPENDENCIES" ]; then
         printf 'warning: install these commands manually:%s\n' "$MISSING_DEPENDENCIES" >&2
+        STATUS=1
     fi
 
     return "$STATUS"

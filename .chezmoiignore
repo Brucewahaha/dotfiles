@@ -1,6 +1,49 @@
 README.md
+tests
+tests/**
 
-{{- $profile := get . "desktopProfile" | default "sway" }}
+{{- $profile := get . "desktopProfile" | default "core" }}
+
+{{ if not (get . "enable_zsh") }}
+.zshenv
+.p10k.zsh
+.config/zsh
+.config/zsh/**
+bootstrap_zsh.sh
+{{ end }}
+{{ if not (get . "enable_tmux") }}
+.tmux.conf
+.local/bin/bootstrap-tmux
+bootstrap_tmux.sh
+{{ end }}
+{{ if not (get . "installPlugins") }}
+bootstrap_zsh.sh
+bootstrap_tmux.sh
+{{ end }}
+{{ if not (get . "enable_vim") }}
+.vimrc
+{{ end }}
+{{ range $name := list "nvim" "kitty" "zathura" "xfce" "lightdm" "backup" }}
+{{ if not (get $ (printf "enable_%s" $name)) }}
+{{ if eq $name "xfce" }}
+.config/xfce4
+.config/xfce4/**
+{{ else if eq $name "backup" }}
+.config/restic
+.config/restic/**
+.config/systemd/user/desktop-backup.service
+.config/systemd/user/desktop-backup.timer
+.local/bin/desktop-backup
+{{ else }}
+.config/{{ $name }}
+.config/{{ $name }}/**
+{{ end }}
+{{ end }}
+{{ end }}
+{{ if not (get . "enable_lightdm") }}
+.local/share/backgrounds
+.local/share/backgrounds/**
+{{ end }}
 
 {{- if and (ne $profile "niri") (ne $profile "all") }}
 .config/niri
@@ -41,18 +84,4 @@ create_niri_local.sh
 .local/bin/desktop-suspend-on-battery
 .local/bin/desktop-switch-user
 .local/bin/desktop-toggle-output
-{{- end }}
-
-{{- if eq $profile "core" }}
-.config/lightdm
-.config/lightdm/**
-.config/restic
-.config/restic/**
-.config/systemd/user/desktop-backup.service
-.config/systemd/user/desktop-backup.timer
-.config/xfce4
-.config/xfce4/**
-.local/bin/desktop-backup
-.local/share/backgrounds
-.local/share/backgrounds/**
 {{- end }}

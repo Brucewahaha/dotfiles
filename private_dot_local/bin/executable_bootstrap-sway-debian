@@ -16,6 +16,12 @@ if [ "${ID:-}" != debian ] || [ "${VERSION_ID:-}" != 13 ]; then
 fi
 
 backports="${VERSION_CODENAME:-trixie}-backports"
+for config in "$HOME/.config/lightdm/lightdm.conf" "$HOME/.config/lightdm/slick-greeter.conf"; do
+    if [ ! -r "$config" ]; then
+        printf 'error: missing %s; select LightDM with chezmoi init --prompt and apply first\n' "$config" >&2
+        exit 1
+    fi
+done
 packages='git tmux sway waybar mako-notifier wofi swaylock swayidle swaybg wl-clipboard cliphist wtype grim slurp jq restic ufw smartmontools systemd-timesyncd network-manager network-manager-gnome bluez blueman upower thermald pipewire pipewire-pulse wireplumber fcitx5 fcitx5-chinese-addons fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt5 fcitx5-frontend-qt6 fcitx5-config-qt im-config brightnessctl playerctl pavucontrol kitty dolphin kio-extras ffmpegthumbs xarchiver 7zip gnome-keyring libnotify-bin lxpolkit nwg-bar nwg-displays azote nwg-look wlogout qt5ct qt6ct xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk lightdm slick-greeter fonts-noto-core fonts-noto-cjk fonts-font-awesome'
 
 sudo apt-get update
