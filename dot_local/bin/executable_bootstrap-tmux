@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+
+case "${1:-}" in
+    ''|--update) ;;
+    *) echo 'Usage: bootstrap-tmux [--update]' >&2; exit 2 ;;
+esac
+for tool in git tmux; do
+    command -v "$tool" >/dev/null || { echo "Install $tool first." >&2; exit 1; }
+done
+
+tpm_dir="$HOME/.tmux/plugins/tpm"
+if [ -d "$tpm_dir/.git" ]; then
+    if [ "${1:-}" = --update ]; then git -C "$tpm_dir" pull --ff-only; fi
+elif [ -e "$tpm_dir" ]; then
+    echo "Not a Git checkout: $tpm_dir" >&2
+    exit 1
+else
+    git clone https://github.com/tmux-plugins/tpm "$tpm_dir"
+fi
+"$tpm_dir/bin/install_plugins"

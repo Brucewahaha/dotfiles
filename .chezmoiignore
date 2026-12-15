@@ -1,30 +1,40 @@
 README.md
+docs
+docs/**
+system
+system/**
 tests
 tests/**
 
 {{- $profile := get . "desktopProfile" | default "core" }}
+{{- $enabled := get . "components" | default list }}
+{{- if not (hasKey . "components") }}
+{{- range $name := list "zsh" "tmux" "vim" "nvim" "kitty" "zathura" "xfce" "backup" }}
+{{- if get $ (printf "enable_%s" $name) }}{{ $enabled = append $enabled $name }}{{ end }}
+{{- end }}
+{{- end }}
 
-{{ if not (get . "enable_zsh") }}
+{{ if not (has "zsh" $enabled) }}
 .zshenv
-.p10k.zsh
+.config/starship.toml
 .config/zsh
 .config/zsh/**
-bootstrap_zsh.sh
+.chezmoiscripts/bootstrap_zsh.sh
 {{ end }}
-{{ if not (get . "enable_tmux") }}
+{{ if not (has "tmux" $enabled) }}
 .tmux.conf
 .local/bin/bootstrap-tmux
-bootstrap_tmux.sh
+.chezmoiscripts/bootstrap_tmux.sh
 {{ end }}
 {{ if not (get . "installPlugins") }}
-bootstrap_zsh.sh
-bootstrap_tmux.sh
+.chezmoiscripts/bootstrap_zsh.sh
+.chezmoiscripts/bootstrap_tmux.sh
 {{ end }}
-{{ if not (get . "enable_vim") }}
+{{ if not (has "vim" $enabled) }}
 .vimrc
 {{ end }}
-{{ range $name := list "nvim" "kitty" "zathura" "xfce" "lightdm" "backup" }}
-{{ if not (get $ (printf "enable_%s" $name)) }}
+{{ range $name := list "nvim" "kitty" "zathura" "xfce" "backup" }}
+{{ if not (has $name $enabled) }}
 {{ if eq $name "xfce" }}
 .config/xfce4
 .config/xfce4/**
@@ -40,9 +50,17 @@ bootstrap_tmux.sh
 {{ end }}
 {{ end }}
 {{ end }}
-{{ if not (get . "enable_lightdm") }}
-.local/share/backgrounds
-.local/share/backgrounds/**
+{{ if and (eq $profile "core") (not (has "backup" $enabled)) }}
+.config/systemd
+.config/systemd/**
+{{ end }}
+{{ if and (eq $profile "core") (not (has "backup" $enabled)) (not (has "tmux" $enabled)) }}
+.local
+.local/**
+{{ end }}
+{{ if and (eq $profile "core") (not (without $enabled "tmux" "vim")) }}
+.config
+.config/**
 {{ end }}
 
 {{- if and (ne $profile "niri") (ne $profile "all") }}
@@ -53,8 +71,8 @@ bootstrap_tmux.sh
 .config/systemd/user/niri.service
 .config/systemd/user/niri-shutdown.target
 .local/bin/niri-session
-.local/share/wayland-sessions/niri.desktop
-create_niri_local.sh
+.local/share
+.local/share/**
 {{- end }}
 
 {{- if and (ne $profile "sway") (ne $profile "all") }}
@@ -76,7 +94,6 @@ create_niri_local.sh
 .config/xdg-desktop-portal/**
 .config/systemd/user/mako.service
 .config/systemd/user/waybar.service
-.local/bin/bootstrap-sway-debian
 .local/bin/desktop-clipboard
 .local/bin/desktop-lock
 .local/bin/desktop-screenshot

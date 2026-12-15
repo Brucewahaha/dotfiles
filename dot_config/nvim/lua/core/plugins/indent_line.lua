@@ -10,6 +10,7 @@ return {
   ---@module 'ibl'
   ---@type ibl.config
   opts = {
+    exclude = { filetypes = { 'bigfile' } },
     indent = { highlight = 'IblIndent' },
     scope = {
       enabled = true,

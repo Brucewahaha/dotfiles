@@ -1,27 +1,30 @@
-{{- $choices := list "core" "sway" "niri" "all" -}}
-{{- $profile := promptChoiceOnce . "desktopProfile" "Desktop profile (core = no desktop)" $choices "core" -}}
-{{- $components := dict -}}
-{{- range $name := list "zsh" "tmux" "vim" "nvim" "kitty" "zathura" "xfce" "lightdm" "backup" -}}
-{{- $enabled := promptBoolOnce $ (printf "enable_%s" $name) (printf "Configure %s?" $name) false -}}
-{{- $_ := set $components $name $enabled -}}
+{{- $default := "server" -}}
+{{- if hasKey . "desktopProfile" }}{{ $default = "custom" }}{{ end -}}
+{{- $preset := promptChoiceOnce . "preset" "Profile" (list "server" "desktop" "sway" "niri" "custom") $default -}}
+{{- $desktop := "core" -}}
+{{- $enabled := list "zsh" "tmux" "vim" -}}
+{{- if has $preset (list "desktop" "sway" "niri") -}}
+  {{- $enabled = concat $enabled (list "nvim" "kitty" "zathura") -}}
 {{- end -}}
-{{- $plugins := promptBoolOnce . "installPlugins" "Install selected Zsh/tmux plugins on apply (network; Zsh may install git/zsh)?" false -}}
-{{- $tools := false -}}
-{{- if get $components "zsh" -}}
-{{- $tools = promptBoolOnce . "installZshTools" "Also install optional Zsh CLI tools (bat, fzf, zoxide, etc.)?" false -}}
+{{- if has $preset (list "sway" "niri") }}{{ $desktop = $preset }}{{ end -}}
+{{- if eq $preset "custom" -}}
+  {{- $desktop = promptChoiceOnce . "desktopProfile" "Desktop" (list "core" "sway" "niri" "all") "core" -}}
+  {{- $choices := list "zsh" "tmux" "vim" "nvim" "kitty" "zathura" "xfce" "backup" -}}
+  {{- $previous := list -}}
+  {{- range $name := $choices -}}
+    {{- if get $ (printf "enable_%s" $name) }}{{ $previous = append $previous $name }}{{ end -}}
+  {{- end -}}
+  {{- if hasKey . "components" }}{{ $previous = .components }}{{ end -}}
+  {{- $enabled = promptMultichoiceOnce . "components" "Components" $choices $previous -}}
+{{- end -}}
+{{- $plugins := false -}}
+{{- if or (has "zsh" $enabled) (has "tmux" $enabled) -}}
+  {{- $plugins = promptBoolOnce . "installPlugins" "Install selected Zsh/tmux plugins via Git?" false -}}
 {{- end -}}
 umask = 0o022
 
-{{ if get $components "zsh" -}}
-[cd]
-command = "zsh"
-args = ["-i"]
-{{ end }}
-
 [data]
-desktopProfile = {{ $profile | quote }}
+preset = {{ $preset | quote }}
+desktopProfile = {{ $desktop | quote }}
 installPlugins = {{ $plugins }}
-installZshTools = {{ $tools }}
-{{ range $name, $enabled := $components -}}
-enable_{{ $name }} = {{ $enabled }}
-{{ end -}}
+components = [{{ range $i, $name := $enabled }}{{ if $i }}, {{ end }}{{ $name | quote }}{{ end }}]

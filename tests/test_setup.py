@@ -1,4 +1,4 @@
-"""Isolated selection/rendering and bootstrap regression tests (no installs)."""
+"""Deploy into temporary homes. Never install packages or contact GitHub."""
 import os
 from pathlib import Path
 import subprocess
@@ -7,105 +7,117 @@ import unittest
 
 
 SOURCE = Path(__file__).resolve().parents[1]
-COMPONENTS = "zsh tmux vim nvim kitty zathura xfce lightdm backup".split()
 
 
 class SetupTests(unittest.TestCase):
-    def render(self, enabled=(), plugins=False, tools=False, profile="core"):
-        temporary = tempfile.TemporaryDirectory(dir="/tmp/opencode")
-        self.addCleanup(temporary.cleanup)
-        root = Path(temporary.name)
-        home = root / "home"
-        home.mkdir()
-        config = root / "chezmoi.toml"
-        flags = ["chezmoi", "--source", str(SOURCE), "--destination", str(home),
-                 "--config", str(config), "--cache", str(root / "cache"),
-                 "--persistent-state", str(root / "state.db")]
-        if enabled or plugins or tools or profile != "core":
-            values = {"desktopProfile": profile, "installPlugins": plugins,
-                      "installZshTools": tools}
-            values.update({"enable_" + c: c in enabled for c in COMPONENTS})
-            config.write_text("[data]\n" + "\n".join(
-                f'{key} = ' + (str(value).lower() if isinstance(value, bool)
-                              else f'"{value}"') for key, value in values.items()))
-        else:
-            subprocess.run(flags + ["init", "--data=false", "--promptDefaults"],
-                           check=True, capture_output=True, text=True)
-        result = subprocess.run(flags + ["managed", "--include=files,scripts"],
-                                check=True, capture_output=True, text=True)
-        # Render all targets without applying them or running any scripts.
-        subprocess.run(flags + ["apply", "--dry-run"], check=True,
-                       capture_output=True, text=True)
-        return result.stdout
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.home = self.root / 'home'
+        self.home.mkdir()
+        self.config = self.root / 'chezmoi.toml'
 
-    def test_default_selects_nothing(self):
-        self.assertEqual(self.render().strip(), "")
+    def cm(self, *args):
+        return subprocess.run([
+            'chezmoi', '--source', SOURCE, '--destination', self.home,
+            '--config', self.config, '--cache', self.root / 'cache',
+            '--persistent-state', self.root / 'state.db', *args,
+        ], check=True, capture_output=True, text=True).stdout
 
-    def test_zsh_only_with_plugins(self):
-        managed = self.render(["zsh"], plugins=True)
-        self.assertIn(".zshenv", managed)
-        self.assertIn("bootstrap_zsh.sh", managed)
-        for unwanted in [".tmux.conf", ".config/nvim", ".config/sway", "bootstrap_tmux.sh"]:
-            self.assertNotIn(unwanted, managed)
+    def select(self, preset, *components, plugins=False, desktop='core'):
+        flags = ['init', '--data=false', '--promptDefaults', '--promptChoice',
+                 f'Profile={preset}', '--promptChoice', f'Desktop={desktop}']
+        if components:
+            flags.extend(['--promptMultichoice', 'Components=' + '/'.join(components)])
+        if plugins:
+            flags.extend(['--promptBool', 'Install selected Zsh/tmux plugins via Git?=true'])
+        self.cm(*flags)
+        self.cm('apply', '--dry-run')
+        return set(self.cm('managed').splitlines())
 
-    def test_plugins_disabled(self):
-        managed = self.render(["zsh", "tmux"])
-        self.assertIn(".tmux.conf", managed)
-        self.assertNotIn("bootstrap_zsh.sh", managed)
-        self.assertNotIn("bootstrap_tmux.sh", managed)
+    def test_unconfigured_and_empty_custom_manage_nothing(self):
+        self.assertEqual(self.cm('status'), '')
+        self.assertFalse(self.select('custom'))
+        self.assertEqual(self.cm('status'), '')
 
-    def test_vim_only_and_removed_components(self):
-        managed = self.render(["vim"])
-        self.assertEqual(managed.strip(), ".vimrc")
-        managed = self.render(COMPONENTS, profile="all")
-        self.assertNotIn(".config/fcitx5", managed)
-        self.assertNotIn(".config/Code - OSS", managed)
-        self.assertNotIn(".config/opencode", managed)
+    def test_default_server(self):
+        self.cm('init', '--promptDefaults')
+        managed = set(self.cm('managed').splitlines())
+        self.assertTrue({'.zshenv', '.tmux.conf', '.vimrc'} <= managed)
+        self.assertTrue({'.config/starship.toml', '.config/zsh/.zimrc'} <= managed)
+        self.assertNotIn('.p10k.zsh', managed)
+        self.assertEqual(self.cm('managed', '--include=scripts,symlinks'), '')
+        self.assertFalse({'.config/nvim', '.config/systemd', '.local/share'} & managed)
 
-    def test_each_component_is_independent(self):
-        for component in COMPONENTS:
-            with self.subTest(component=component):
-                managed = self.render([component])
-                self.assertTrue(managed.strip())
-                if component != "zsh":
-                    self.assertNotIn(".zshenv", managed)
-                if component != "tmux":
-                    self.assertNotIn(".tmux.conf", managed)
+    def test_presets(self):
+        for preset in ['desktop', 'sway', 'niri']:
+            with self.subTest(preset=preset):
+                managed = self.select(preset)
+                self.assertTrue({'.config/nvim/init.lua', '.config/kitty/kitty.conf'} <= managed)
+                self.assertEqual('.config/systemd/user/mako.service' in managed, preset == 'sway')
+                self.assertEqual('.config/sway/config' in managed, preset == 'sway')
+                self.assertEqual('.config/noctalia' in managed, preset == 'niri')
+                self.assertEqual('.config/niri/config.kdl' in managed, preset == 'niri')
+                self.assertFalse({'system', 'docs', '.config/lightdm', '.config/restic'} & managed)
 
-    def test_desktop_profiles(self):
-        for profile in ["sway", "niri", "all"]:
-            with self.subTest(profile=profile):
-                managed = self.render(profile=profile)
-                self.assertEqual(".config/sway/config" in managed, profile != "niri")
-                self.assertEqual(".config/niri/config.kdl" in managed, profile != "sway")
-                self.assertNotIn(".config/lightdm", managed)
+    def test_plugin_selection(self):
+        for component in ('tmux', 'zsh'):
+            self.select('custom', component, plugins=True)
+            self.assertEqual(self.cm('managed', '--include=scripts').strip(),
+                             f'.chezmoiscripts/bootstrap_{component}.sh')
+        self.assertEqual(self.select('custom', 'vim'), {'.vimrc'})
 
-    def test_fresh_zsh_core(self):
-        source = (SOURCE / "dot_config/zsh/executable_bootstrap-zsh.sh").read_text()
-        library = source.rsplit('main "$@"', 1)[0]
-        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as home:
-            result = subprocess.run(["sh"], input=library + '''
-install_dependency() { return 0; }
-git() {
-    [ "$1" = clone ] || return 1
-    [ ! -d "$3" ] || return 1
-    mkdir -p "$3/.git"
-}
-install_core
-''', env=dict(os.environ, HOME=home), capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertTrue((Path(home) / ".oh-my-zsh/.git").is_dir())
+    def test_previous_choices_survive_init(self):
+        self.config.write_text('[data]\ndesktopProfile="core"\nenable_backup=true\nenable_xfce=true\n')
+        self.cm('init', '--promptDefaults')
+        managed = set(self.cm('managed').splitlines())
+        self.assertTrue({'.local/bin/desktop-backup', '.config/xfce4/helpers.rc'} <= managed)
+        self.assertNotIn('.zshenv', managed)
 
-    def test_failed_tools_return_failure(self):
-        source = (SOURCE / "dot_config/zsh/executable_bootstrap-zsh.sh").read_text()
-        library = source.rsplit('main "$@"', 1)[0]
-        result = subprocess.run(["sh"], input=library + '''
-detect_system_manager() { :; }
-install_dependency() { MISSING_DEPENDENCIES="$MISSING_DEPENDENCIES $1"; return 1; }
-main tools
-''', capture_output=True, text=True)
-        self.assertEqual(result.returncode, 1)
+    def test_multichoice_survives_init(self):
+        managed = self.select('custom', 'vim', 'kitty', 'backup')
+        self.assertTrue({'.vimrc', '.config/kitty/kitty.conf', '.local/bin/desktop-backup'} <= managed)
+        self.assertNotIn('.tmux.conf', managed)
+        self.cm('init', '--promptDefaults')
+        self.assertEqual(set(self.cm('managed').splitlines()), managed)
+
+    def test_local_changes_survive_apply(self):
+        self.select('niri')
+        self.assertEqual(self.cm('managed', '--include=scripts'), '')
+        self.cm('apply')
+        files = ['.config/zsh/local.zsh', '.config/zsh/env.local.zsh', '.tmux.local.conf',
+                 '.vimrc.local', '.config/nvim/local.lua', '.config/kitty/local.conf',
+                 '.config/niri/local.kdl']
+        for name in files:
+            (self.home / name).write_text('local settings\n')
+        self.assertEqual(self.cm('status'), '')
+        self.cm('apply', '--force')
+        for name in files:
+            self.assertEqual((self.home / name).read_text(), 'local settings\n')
+
+    def test_zsh_bootstrap_is_repeatable(self):
+        self.select('custom', 'zsh')
+        self.assertEqual(self.cm('managed', '--include=scripts'), '')
+        self.cm('apply')
+        git = self.root / 'git'
+        git.write_text('''#!/bin/sh
+set -eu
+[ "$1" = clone ] && [ ! -e "$5" ] || exit 1
+mkdir -p "$5/.git"
+cat > "$5/zimfw.zsh" <<'EOF'
+[[ $1 = install && -r $ZIM_CONFIG_FILE ]] || exit 1
+print -r -- "$ZIM_CONFIG_FILE" >> "$ZIM_HOME/calls"
+EOF
+''')
+        git.chmod(0o755)
+        env = dict(os.environ, HOME=str(self.home), XDG_DATA_HOME=str(self.home / 'data'),
+                   PATH=f'{self.root}:/usr/bin:/bin')
+        for _ in range(2):
+            subprocess.run([self.home / '.config/zsh/bootstrap-zsh.sh'], env=env, check=True)
+        calls = (self.home / 'data/zim/calls').read_text().splitlines()
+        self.assertEqual(calls, [str(self.home / '.config/zsh/.zimrc')] * 2)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     unittest.main()

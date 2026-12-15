@@ -1,175 +1,146 @@
 # Dotfiles
 
-使用 [chezmoi](https://www.chezmoi.io/) 按需管理个人配置。Vim 与 Neovim 独立选择；Code/VS Code、OpenCode 和输入法个人配置不受管。
+用 [chezmoi](https://www.chezmoi.io/) 部署个人配置。系统提供软件，Git 安装 Zsh/tmux 插件，本机偏好放到单独的覆盖文件。
 
-## 部署与选择
+**已有旧版配置？** 先看 [旧版升级步骤](docs/maintenance.md#从旧版配置升级)，可保留机器上的组件选择与个性化设置。
 
-新机器（先安装 chezmoi）：
+**操作手册**：[tmux](docs/tmux.md) · [Neovim](docs/neovim.md) · [Vim](docs/vim.md) · [Zsh、Starship、Kitty 与桌面](docs/usage.md) · [同步、更新与回退](docs/maintenance.md)
+
+在已部署的机器上离线查看：
 
 ```sh
-chezmoi init --prompt <repository-url>
-chezmoi diff
+less "$(chezmoi source-path)/docs/tmux.md"
+less "$(chezmoi source-path)/docs/neovim.md"
+```
+
+## 新机器：三步
+
+1. 按系统选一行安装基础软件。只用 Vim 时，Vim 本身就能加载配置；不需要 Zsh、Starship 或插件管理器。
+
+```sh
+sudo apt update && sudo apt install curl git zsh tmux vim # Debian / Ubuntu
+sudo dnf install git zsh tmux vim-enhanced               # Fedora
+sudo pacman -S --needed git zsh tmux vim                 # Arch
+sudo zypper install git zsh tmux vim                     # openSUSE
+sudo apk add git zsh tmux vim                            # Alpine
+brew install git zsh tmux vim starship                   # Homebrew
+```
+
+还没有 [chezmoi](https://www.chezmoi.io/install/) 时，用系统包管理器安装，或在有 `curl` 的机器上安装到用户目录：
+
+```sh
+mkdir -p "$HOME/.local/bin"
+export PATH="$HOME/.local/bin:$PATH"
+curl -fsSL https://get.chezmoi.io | sh -s -- -b "$HOME/.local/bin"
+chezmoi --version
+```
+
+`export` 对当前会话生效。仓库的 Zsh 会自动添加此目录；只用其他 Shell 时，记得把该行放进自己的启动文件。若需使用 [Starship](https://starship.rs/guide/#installation) 提示符且尚未安装，可执行：
+
+```sh
+mkdir -p ~/.local/bin
+curl -fsSL https://starship.rs/install.sh | sh -s -- --bin-dir "$HOME/.local/bin"
+```
+
+2. 全新机器执行下面的命令，在 `Profile` 里选预设。希望同时安装 Zsh/tmux 插件就回答 `yes`（默认 `no`）。已有个人配置时，先看[迁移步骤](docs/maintenance.md#首次接管已有机器)。
+
+```sh
+chezmoi init --apply Brucewahaha/dotfiles
+```
+
+| 预设 | 部署的配置 |
+|---|---|
+| `server`（新机器默认） | Zsh、tmux、Vim |
+| `desktop` | server + Neovim、Kitty、Zathura，沿用现有桌面 |
+| `sway` | desktop + Sway、Waybar、Wofi 等 |
+| `niri` | desktop + Niri、Noctalia，仅显式选择时启用 |
+| `custom` | 先选桌面 `core`（无）、`sway`、`niri`、`all`，再用 chezmoi 原生多选菜单选择组件，包括 XFCE Terminal、Restic |
+
+3. 执行 `chezmoi status` 检查部署差异。选了 Zsh 可执行 `exec zsh -l` 立即使用。终端跟随用户默认 Shell；想永久切换可执行 `chsh -s "$(command -v zsh)"` 后重新登录。图标需在终端选择 Nerd Font。
+
+桌面应用和字体另装。Neovim 需要 0.11+，首次打开由 Lazy 安装插件。可选 CLI 工具按需安装，Zsh 启动时自动检测，例如：
+
+```sh
+sudo apt install bat fzf ripgrep fd-find zoxide direnv    # Debian / Ubuntu
+brew install bat fzf ripgrep fd zoxide direnv lsd tealdeer yazi atuin
+```
+
+## 单独选择软件
+
+`custom` 选择的是**配置**。软件本体用系统包管理器安装；Zsh/tmux 插件可以由 chezmoi 自动安装。预设里的软件不必全部安装。
+
+例如在新 Debian / Ubuntu 机器上只用 Zsh（已安装 chezmoi）：
+
+```sh
+sudo apt update && sudo apt install git zsh curl
+# 按上面的命令安装 Starship
+chezmoi init --apply Brucewahaha/dotfiles
+# Profile 选 custom，Desktop 选 core，Components 只勾选 zsh，安装插件选 yes
+exec zsh -l
+```
+
+已有机器只想追加 Kitty：
+
+```sh
+sudo apt install kitty                  # Debian / Ubuntu
+chezmoi init --prompt                   # custom → core → 保留原组件，再勾选 kitty
+chezmoi diff ~/.config/kitty
+chezmoi apply ~/.config/kitty
+```
+
+`Components` 多选默认带入已有组件。如已使用 Sway/Niri，在 `Desktop` 中保留相应桌面。也可以用 `chezmoi edit-config` 在 `[data]` 下设置 `preset = "custom"` 和 `components = ["zsh", "tmux", "vim", "kitty"]`。固定预设重新初始化时会按预设生成列表。要自动安装 Zsh/tmux 插件，设 `installPlugins = true` 后执行完整的 `chezmoi apply`，按路径部署不会触发安装脚本。
+
+## 已有机器与插件
+
+如果已有 `~/.zshrc`，先把其中独有的 PATH、工具初始化和别名迁移到下面的本机文件。部署 `~/.zshenv` 后，交互式 Zsh 会改读 `~/.config/zsh/.zshrc`，不会再自动读旧入口。不要在 `local.zsh` 里重新加载整个旧入口，以免重复初始化。
+
+```sh
+chezmoi init --prompt   # 重新选择；只生成本机 chezmoi 配置
+chezmoi diff            # 先看差异，尤其是原有 Shell 入口
 chezmoi apply
 ```
 
-已有机器重新选择组件：
+选择保存在 `~/.config/chezmoi/chezmoi.toml`。取消组件不会删除已部署文件。旧版自定义选择在 `chezmoi init` 时从 `enable_*` 迁移为 `components` 数组；原 `installZshTools` 不再安装系统软件。
+
+开启 `installPlugins` 后，完整 apply 会联网安装选中组件的插件，无需 sudo。安装脚本变化后会再次执行，已有 Git 仓库默认不更新。也可在部署后手动安装或修复：
 
 ```sh
-chezmoi init --prompt
-chezmoi diff
-chezmoi apply
+~/.config/zsh/bootstrap-zsh.sh    # Zimfw、Git/解压/搜索/Vi 插件、自动建议、语法高亮
+~/.local/bin/bootstrap-tmux       # TPM 及声明的插件
 ```
 
-- **组件默认全部不选**：Zsh、tmux、Vim、Neovim、Kitty、Zathura、XFCE Terminal、LightDM、备份。
-- 桌面 profile：`core`（默认，无桌面）、`sway`、`niri`、`all`。桌面不会自动启用独立组件。
-- 选择保存在本机 `~/.config/chezmoi/chezmoi.toml` 的 `[data]` 中：`enable_zsh`、`enable_tmux` 等开关及 `desktopProfile`。
-- 旧配置没有 `enable_*` 时默认不管理相应组件，需要重新选择；取消选择不会删除已有文件或卸载软件。
+两个命令均支持 `--update`，分别更新 Zimfw 和模块、TPM 本身。tmux 插件用前缀键后按 `U` 更新。Starship 由系统或安装器单独更新。
 
-### 插件安装
+## 只在本机生效的改动
 
-`installPlugins` 默认关闭；开启后，完整 apply 会为选中的 **Zsh/tmux** 安装缺失依赖及插件，可能联网并请求 sudo。交互终端可认证，无人值守需要免交互权限。
+直接创建下面的文件，**不要 `chezmoi add` 它们**。普通 `apply` 不会覆盖它们，`status` 也不会报告其内容变化。共享配置才使用 `chezmoi edit --apply` 或修改后 `chezmoi re-add`。
 
-- Zsh：Git、Zsh、Oh My Zsh、Powerlevel10k、自动建议与语法高亮。
-- tmux：Git、tmux、TPM 及 `.tmux.conf` 声明的插件。
-- `installZshTools`：另行选择安装 bat、lsd、tldr、fzf、zoxide、yazi、ripgrep、fd、direnv、atuin；自动执行需同时开启 Zsh 和 `installPlugins`。
+| 本机文件 | 用途示例 |
+|---|---|
+| `~/.config/zsh/env.local.zsh` | 在检测工具前设置 PATH，如 `path=("$HOME/tools/bin" $path)` |
+| `~/.config/zsh/local.zsh` | 覆盖别名、环境变量和快捷键，如 `alias ll='ls -lah'` |
+| `~/.tmux.local.conf` | `set -g mouse off`，在 TPM 前加载 |
+| `~/.vimrc.local` | `set norelativenumber` |
+| `~/.config/nvim/local.lua` | `vim.opt.relativenumber = false` |
+| `~/.config/kitty/local.conf` | `font_size 14` 或 `shell /usr/bin/zsh --login` |
+| `~/.config/sway/outputs`、`~/.config/sway/local` | 显示器与本机快捷键 |
+| `~/.config/niri/local.kdl` | 缺失时创建，后续保留本机内容 |
+| `~/.config/restic/environment` | `RESTIC_REPOSITORY`、`BACKUP_MOUNTPOINT` 等 |
 
-安装脚本首次启用或内容变更后执行，成功后普通 apply 不重复执行；失败可再次 apply 重试。Neovim 插件由 Lazy 管理；其他组件不自动安装应用。
-
-## 日常维护
+## Debian 13 桌面（可选，独立执行）
 
 ```sh
-chezmoi update                  # 拉取并应用更新，可能触发已启用的插件脚本
-chezmoi status                  # 查看本机与受管配置的差异
-chezmoi diff                    # 预览变更
-chezmoi apply                   # 应用选中配置
-chezmoi re-add <target-path>     # 将本机修改写回源码
-chezmoi forget <target-path>     # 退出管理，保留本机文件
+sh "$(chezmoi source-path)/system/debian/setup-sway.sh"     # 安装 Sway 依赖、设置 Fcitx5 和用户音频服务
+sh "$(chezmoi source-path)/system/debian/setup-lightdm.sh"  # 仅使用 LightDM + Sway 时：覆盖系统登录配置并启用服务
 ```
 
-按路径 apply 前，仍须启用对应组件，例如 `chezmoi apply ~/.vimrc`。选择 Zsh 后 `chezmoi cd` 使用交互式 zsh；尚未安装 Zsh 时用普通 `cd`。
-
-## Zsh 与 Vim
-
-Zsh 入口是 `~/.zshenv` 和 `~/.config/zsh/.zshrc`；本机 PATH、私有别名与凭据写入未受管的 `~/.config/zsh/local.zsh`。主题配置 `~/.p10k.zsh` 受管，运行 `p10k configure` 后可用 `chezmoi re-add ~/.p10k.zsh` 保存。
-
-手动安装或更新（需先选择并部署 Zsh）：
+## 日常入口
 
 ```sh
-~/.config/zsh/bootstrap-zsh.sh core          # 框架、主题、插件
-~/.config/zsh/bootstrap-zsh.sh tools         # 可选 CLI 工具
-~/.config/zsh/bootstrap-zsh.sh all --update  # 安装全部，并更新 Git 依赖
+chezmoi status                          # 本机文件和仓库目标的差异
+chezmoi edit --apply ~/.tmux.conf       # 修改共享配置并部署到本机
+git -C "$(chezmoi source-path)" status  # 仓库里哪些改动还没有提交
+chezmoi update                          # 在其他机器拉取并应用已推送的提交
 ```
 
-原版 Vim 仅管理 `~/.vimrc`，是无第三方插件的轻量配置。不管理 `.viminfo`、`.vim/.netrwhist` 等历史，不自动安装 Vim。
-
-常用编辑：`jj` 退出插入模式；`/关键词` 搜索，`n` / `N` 下一个 / 上一个匹配；`:w` 保存、`:q` 退出、`:wq` 保存退出、`:q!` 放弃修改。Zsh 中 `Ctrl+R` 搜索历史（有 Atuin 时使用 Atuin），`Ctrl+X Ctrl+E` 用 Vim 编辑当前命令。
-
-## Kitty
-
-以下是本仓库的实际自定义键位。Kitty 的“窗口”指标签页内的分屏，不是 tmux pane；这些快捷键由 Kitty 处理，即使内部运行 tmux 也会作用于 Kitty。
-
-```text
-鼠标选中文字                 自动复制到系统剪贴板
-Ctrl+C                       有选区时复制并清除选区；无选区时中断程序
-Ctrl+V                       从系统剪贴板粘贴
-Ctrl+= / Ctrl+-              增大 / 缩小所有 Kitty 窗口的字号
-
-Ctrl+Shift+Enter             在当前目录新建分屏
-Ctrl+Shift+= / Ctrl+Shift+-  在当前目录左右 / 上下分屏
-Ctrl+Shift+H/J/K/L           聚焦左 / 下 / 上 / 右分屏
-Ctrl+Shift+R                 进入分屏尺寸调整模式，按屏幕提示操作
-Ctrl+Shift+C                 关闭当前分屏，不是复制
-Ctrl+Shift+Space             循环布局：splits、stack、tall、fat
-
-Ctrl+Shift+T                 在当前目录新建标签页
-Ctrl+Shift+W                 关闭整个标签页
-Ctrl+Shift+] / Ctrl+Shift+[  下一个 / 上一个标签页
-Ctrl+Tab                     回到上次使用的标签页
-Ctrl+Shift+1…9               切换到第 1…9 个标签页
-Ctrl+Shift+0                 切换到第 10 个标签页
-Ctrl+Shift+Right/Left        将当前标签页向后 / 向前移动
-
-Ctrl+Shift+Up/Down           向上 / 向下滚动一行
-Ctrl+Shift+PageUp/PageDown   向上 / 向下滚动一页
-Ctrl+Shift+Home/End          滚动到历史顶部 / 底部
-Ctrl+Shift+F5                重新加载 Kitty 配置
-Ctrl+Shift+F1                打开 Kitty 文档
-```
-
-注意：配置内 `Ctrl+Shift+0` 同时声明了字体重置和跳到第 10 个标签页，**后者覆盖前者**；当前不能用它重置字体。本轮仅记录现状，没有更改键位。`Ctrl+Enter` 发送独立的转义序列，是否支持取决于内部应用，不等同于普通 Enter。
-
-新分屏/标签页默认运行 `/usr/bin/zsh --login`；需安装该路径的 Zsh 及 0xProto Nerd Font Mono。回滚历史为 10,000 行，底部标签栏显示编号。动态主题文件不受管；修改受管配置后用 `chezmoi re-add ~/.config/kitty/kitty.conf` 保存。
-
-## tmux
-
-前缀键为默认 **`Ctrl+B`**。“前缀 → 按键”表示先按 `Ctrl+B`，松开后再按后面的键。
-
-```sh
-tmux new -s work                # 新建命名会话
-tmux ls                         # 列出会话
-tmux attach -t work             # 回到会话
-tmux source-file ~/.tmux.conf   # 重新加载配置
-```
-
-```text
-前缀 → d           离开会话，程序继续运行
-前缀 → s           选择会话
-前缀 → c           新建窗口
-前缀 → n / p       下一个 / 上一个窗口
-前缀 → 数字        切换窗口，编号从 1 开始
-前缀 → ,           重命名当前窗口
-
-前缀 → % / "       左右 / 上下分屏
-前缀 → 方向键      切换 pane（窗格）
-前缀 → z           放大 / 还原当前 pane
-前缀 → x           关闭当前 pane，需确认
-
-前缀 → [           进入复制模式，滚动查看历史；q 退出
-前缀 → ]           粘贴 tmux 缓冲区，不等同于系统剪贴板
-前缀 → Ctrl+B      将 Ctrl+B 发送给 pane 内程序
-前缀 → ?           查看当前完整键位表
-前缀 → I（大写）   安装 TPM 声明的插件
-前缀 → U（大写）   选择更新 TPM 插件
-```
-
-已启用鼠标；滚轮可查看历史。窗口和 pane 从 1 编号，窗口关闭后自动重新编号。复制模式的选择/复制键取决于当前 `mode-keys`，可用 `tmux show-window-options -g mode-keys` 查看。
-
-手动安装插件或更新 TPM：
-
-```sh
-~/.local/bin/bootstrap-tmux
-~/.local/bin/bootstrap-tmux --update
-```
-
-TPM 插件位于未受管的 `~/.tmux/plugins/`；前缀 → `I`（大写）安装声明的插件，前缀 → `U`（大写）选择更新插件。脚本的 `--update` 更新 TPM 自身并安装缺失插件，不等同于更新所有已安装插件。
-
-> 若已有 tmux server 使用旧的 Ctrl+Space，重载配置即可恢复 Ctrl+B；也可在 tmux 命令行输入 `source-file ~/.tmux.conf`。这只重载本机文件，需先将新配置部署到该文件。
-
-## Neovim
-
-需要 **Neovim 0.11+**；`enable_nvim` 独立控制 `~/.config/nvim`，不依赖 Vim 组件，也无需另拆仓库。
-
-```text
-chezmoi      管理 Lua 配置和 lazy-lock.json
-Lazy         管理 Neovim 插件，首次启动安装；:Lazy sync 重试或同步
-Mason        管理 LSP、formatter、linter；:MasonInstall <tool> 按需安装
-Treesitter   管理基础 parser；:TSInstall <language> 安装其他语言
-```
-
-运行时、缓存和下载内容位于 `~/.local/share/nvim/`、`~/.local/state/nvim/`，不加入仓库。语言运行时需另行安装。排错使用 `:checkhealth`、`:LspInfo`、`:ConformInfo`。
-
-执行 `:Lazy update` 后，如需保留插件版本变更：
-
-```sh
-chezmoi re-add ~/.config/nvim/lazy-lock.json
-```
-
-## 桌面与其他组件
-
-- **Sway**：选 `sway`/`all`，完整安装另需选择 Kitty、LightDM。`~/.local/bin/bootstrap-sway-debian` **仅支持 Debian 13**，会安装桌面依赖、修改服务、LightDM 和 UFW；必须显式执行。SSH 下跳过 UFW 修改，本地执行前确认已有显示管理器和防火墙策略。桌面保留 Fcitx5 启动/软件包，不管理其个人设置。
-- **本机桌面差异**：Sway 使用 `~/.config/sway/local`、`outputs` 和 `~/.azotebg`；Niri 使用 `~/.config/niri/local.kdl`。这些文件不受管。Niri/Noctalia 二进制需单独安装；Noctalia 资源为 `~/.face`、`~/Pictures/Wallpapers`。
-- **安全提醒**：Swayidle 仅息屏/挂起，不自动锁屏；离开前使用 `Super+L`。配置验证：`sway -C -c ~/.config/sway/config` 或 `niri validate -c ~/.config/niri/config.kdl`。
-- **XFCE**：仅设置默认终端和 xfce4-terminal 的 zsh 登录命令，不是完整桌面配置。
-- **Zathura**：管理显示、剪贴板和快捷键；应用及文档后端需另行安装，默认文件关联不受管。
-- **Neovim 的 OpenCode 集成**：仍保留 `<leader>ot` / `:OpenCodeToggle`，使用另行安装的 `~/.opencode/bin/opencode`（Windows 为 `.exe`）；OpenCode 自身配置不再由本仓库管理。
-- **备份**：Restic 脚本和 units 受管；密码、仓库初始化、磁盘挂载和 timer 启用由本机维护。默认仓库 `/data/Backups/restic`；可在 `~/.config/restic/environment` 覆盖路径。确认挂载、仓库与密码可用后才执行 `systemctl --user enable --now desktop-backup.timer`，密码需另存离线副本；单块本地备份盘不能代替异地副本。
+具体的提交、推送、插件更新与故障恢复见[维护手册](docs/maintenance.md)。

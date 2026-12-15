@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+# Bootstrap implementation: {{ include "dot_config/zsh/executable_bootstrap-zsh.sh" | sha256sum }}
+# Modules: {{ include "dot_config/zsh/dot_zimrc" | sha256sum }}
+"$HOME/.config/zsh/bootstrap-zsh.sh"

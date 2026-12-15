@@ -4,6 +4,7 @@
 
 " ---- 基础行为 ----
 set nocompatible            " 不使用 vi 兼容模式，启用 Vim 增强功能
+let mapleader = ' '
 set history=200             " 命令历史保留 200 条
 
 " ---- 界面显示 ----
@@ -22,14 +23,18 @@ set backspace=indent,eol,start  " 允许退格跨越缩进、行尾和插入起�
 set autoindent               " 新行自动继承上一行缩进（只出现一次）
 set autoread                 " 文件在外部被修改时自动重新读取
 set mouse=a                  " 全模式启用鼠标（点击定位、选择、滚动）
+set splitright splitbelow    " 新分屏在右侧或下方
 
 " ---- 缩进（写小脚本够用） ----
 set tabstop=4               " Tab 显示宽度为 4 列
 set shiftwidth=4            " 自动缩进 / >> << 使用 4 空格
 set expandtab               " Tab 转换为空格
+set softtabstop=-1          " 编辑时跟随 shiftwidth
+filetype plugin indent on   " 使用 Vim 自带规则，Makefile 等保留语言缩进
 
 " ---- 搜索 ----
 set incsearch               " 输入搜索时实时匹配
+set hlsearch
 set ignorecase              " 搜索默认忽略大小写
 set smartcase               " 含大写字母时自动转为大小写敏感
 
@@ -48,10 +53,9 @@ highlight CursorLine cterm=NONE ctermbg=236 guibg=#333333
 
 " ---- 光标形状：普通模式方块 / 插入模式竖线 ----
 set ttimeout                " 启用按键/转义序列超时
-set ttimeoutlen=1           " 极短超时，避免 Esc 后光标形状切换滞后
+set ttimeoutlen=50          " 为 tmux / SSH 的组合键留出时间
 let &t_SI = "\<Esc>[6 q"    " 插入模式：竖线
 let &t_EI = "\<Esc>[2 q"    " 普通模式：方块
-autocmd VimEnter * normal :
 
 " ---- 系统剪贴板 ----
 " 前提：Vim 带 +clipboard 特性（:echo has('clipboard') 返回 1）
@@ -60,14 +64,39 @@ if has('clipboard')
 endif
 
 " ---- SSH / 远程回退：Vim 9.1+ 自带的 osc52（非第三方插件） ----
-if has('patch-9.1.0000') || has('nvim-0.10')
+if exists('+clipmethod')
     silent! packadd osc52
     set clipmethod+=osc52
 endif
 
-" ---- 轻量快捷键：jj 代替 Esc ----
+" ---- 常用键位与 Neovim 对齐 ----
 inoremap jj <Esc>
+inoremap <C-a> <Home>
+inoremap <C-e> <End>
+inoremap <C-b> <Left>
+inoremap <C-f> <Right>
+inoremap <S-Tab> <C-d>
+nnoremap <silent> <C-n> :nohlsearch<CR>
+nnoremap <silent> [b :bprevious<CR>
+nnoremap <silent> ]b :bnext<CR>
+nnoremap <leader>a ggVG
+nnoremap <silent> <leader>e :Explore<CR>
+xnoremap < <gv
+xnoremap > >gv
+
+" 普通文件恢复编辑位置，提交信息和变基指令从头开始。
+augroup dotfiles_vim
+    autocmd!
+    autocmd BufReadPost * if &buftype ==# '' && &filetype !~# '^git\%(commit\|rebase\)$'
+                \ && line("'\"") > 0 && line("'\"") <= line('$') |
+                \ execute "normal! g`\"" | endif
+augroup END
 
 " ---- 状态栏 ----
+set laststatus=2
 set statusline=%F%m%r%h%w\ [FORMAT=%{&ff}]\ [TYPE=%Y]\ [POS=%l,%v][%p%%]\ %{strftime(\"%d/%m/%y\ -\ %H:%M\")}
+
+if filereadable(expand('~/.vimrc.local'))
+    source ~/.vimrc.local
+endif
 

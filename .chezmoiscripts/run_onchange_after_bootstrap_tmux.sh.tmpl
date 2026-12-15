@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+# Bootstrap implementation: {{ include "dot_local/bin/executable_bootstrap-tmux" | sha256sum }}
+# Plugin declarations: {{ regexFindAll "(?m)^set -g @plugin .*" (include "dot_tmux.conf") -1 | join "\n" | sha256sum }}
+"$HOME/.local/bin/bootstrap-tmux"

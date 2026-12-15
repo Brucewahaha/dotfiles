@@ -1,7 +1,3 @@
-# 1. OMZ 核心设置
-export ZSH="$HOME/.oh-my-zsh"
-ZSH_THEME="powerlevel10k/powerlevel10k"
-
 # Distinguish vi command mode (steady block) from insert mode (blinking block).
 VI_MODE_SET_CURSOR=true
 VI_MODE_CURSOR_NORMAL=2
@@ -10,7 +6,8 @@ VI_MODE_CURSOR_INSERT=1
 # Make user-installed commands available before detecting shell integrations.
 [ -r "$HOME/.local/bin/env" ] && source "$HOME/.local/bin/env"
 typeset -U path PATH
-path=("$HOME/bin" $path)
+path=("$HOME/.local/bin" "$HOME/bin" $path)
+[ -r "$HOME/.config/zsh/env.local.zsh" ] && source "$HOME/.config/zsh/env.local.zsh"
 
 # Initialize Homebrew before loading tools installed through it.
 for brew_bin in \
@@ -32,48 +29,55 @@ elif (( $+commands[vi] )); then
     export VISUAL=vi
 fi
 
-# 2. 定义 OMZ 插件列表
-plugins=(git extract web-search vi-mode)
+# Keep history and completion caches outside the configuration directory.
+ZSH_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+ZSH_COMPDUMP="$ZSH_CACHE_DIR/.zcompdump-$HOST-$ZSH_VERSION"
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
+[[ -d $ZSH_CACHE_DIR ]] || mkdir -p -m 700 "$ZSH_CACHE_DIR"
+[[ -d ${HISTFILE:h} ]] || mkdir -p -m 700 "${HISTFILE:h}"
+# Keep using an existing history until it is explicitly migrated.
+if [[ ! -e $HISTFILE ]]; then
+    if [[ -f $HOME/.zsh_history ]]; then
+        HISTFILE="$HOME/.zsh_history"
+    elif [[ -f $HOME/.config/zsh/.zsh_history ]]; then
+        HISTFILE="$HOME/.config/zsh/.zsh_history"
+    fi
+fi
+HISTSIZE=50000
+SAVEHIST=50000
 
-# 3. 启动 Oh My Zsh
-if [[ -r "$ZSH/oh-my-zsh.sh" ]]; then
-    source "$ZSH/oh-my-zsh.sh"
-else
-    print -u2 "warning: Oh My Zsh is unavailable at $ZSH"
+setopt extended_history share_history hist_ignore_space hist_ignore_dups hist_expire_dups_first
+setopt auto_cd interactive_comments
+bindkey -v
+autoload -Uz compinit
+compinit -i -d "$ZSH_COMPDUMP"
+
+# Zimfw generates init.zsh during bootstrap. Shell startup stays offline.
+ZIM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/zim"
+ZIM_CONFIG_FILE="$HOME/.config/zsh/.zimrc"
+zstyle ':omz:alpha:lib:git' async-prompt no
+if [[ -r "$ZIM_HOME/init.zsh" ]]; then
+    source "$ZIM_HOME/init.zsh"
 fi
 
-if [ -f "$HOME/.p10k.zsh" ]; then
-    source "$HOME/.p10k.zsh"
-fi
-
-# 4. 加载第三方插件
-export ZSH_CUSTOM_PLUGINS="$HOME/.config/zsh/plugins"
-
-if [ -d "$ZSH_CUSTOM_PLUGINS" ]; then
-    [ -f "$ZSH_CUSTOM_PLUGINS/zsh-autosuggestions/zsh-autosuggestions.zsh" ] && source "$ZSH_CUSTOM_PLUGINS/zsh-autosuggestions/zsh-autosuggestions.zsh"
-fi
-
-# 5. 加载个人别名
+# 加载个人别名
 if [ -f "$HOME/.config/zsh/aliases.zsh" ]; then
     source "$HOME/.config/zsh/aliases.zsh"
 fi
 
-# 6. 初始化 zoxide
+# 初始化 zoxide
 if (( $+commands[zoxide] )); then
     eval "$(zoxide init zsh)"
 fi
 
-# 7. 初始化 direnv
+# 初始化 direnv
 if (( $+commands[direnv] )); then
     eval "$(direnv hook zsh)"
 fi
 
-# 8. 初始化 fzf
+# 初始化 fzf
 if (( $+commands[fzf] )); then
-    fzf_prefix=""
-    if (( $+commands[brew] )); then
-        fzf_prefix="$(brew --prefix fzf 2>/dev/null)"
-    fi
+    fzf_prefix="${HOMEBREW_PREFIX:-/usr/local}/opt/fzf"
 
     for fzf_script in \
         "$fzf_prefix/shell/key-bindings.zsh" \
@@ -98,7 +102,7 @@ if (( $+commands[fzf] )); then
     done
 fi
 
-# 9. Initialize Atuin after fzf so Ctrl-R opens Atuin history search.
+# Initialize Atuin after fzf so Ctrl-R opens Atuin history search.
 ATUIN_LOADED=0
 if (( $+commands[atuin] )); then
     if atuin_init="$(atuin init zsh --disable-up-arrow)" && eval "$atuin_init"; then
@@ -142,5 +146,12 @@ bindkey -M vicmd '^X^E' edit-command-line
 # Keep host-specific aliases and environment variables out of chezmoi-managed files.
 [ -r "$HOME/.config/zsh/local.zsh" ] && source "$HOME/.config/zsh/local.zsh"
 
+if (( $+commands[starship] )); then
+    export STARSHIP_CONFIG="${STARSHIP_CONFIG:-$HOME/.config/starship.toml}"
+    eval "$(starship init zsh)"
+fi
+
 # Syntax highlighting must be loaded after all other ZLE widgets and hooks.
-[ -f "$ZSH_CUSTOM_PLUGINS/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] && source "$ZSH_CUSTOM_PLUGINS/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+if [[ -r ${ZSH_HIGHLIGHT_FILE:-} ]]; then
+    source "$ZSH_HIGHLIGHT_FILE"
+fi

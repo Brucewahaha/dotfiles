@@ -1,0 +1,54 @@
+# Custom Prompt · Starship Studio https://felipecm-br.github.io/starship-studio/
+"$schema" = 'https://starship.rs/config-schema.json'
+format = "$username$hostname$directory $git_branch$git_status $rust$nodejs$deno$python $time$fill$cmd_duration\n$character"
+palette = 'starship_theme'
+
+[palettes.starship_theme]
+color_bg = '#1a1b26'
+color_host = '#ffb454'
+color_dir = '#7aa2f7'
+color_git = '#bb9af7'
+color_lang = '#e0af68'
+color_time = '#2ac3de'
+
+[username]
+show_always = true
+style_user = 'bold fg:color_host'
+style_root = 'bold fg:color_host'
+format = '[$user]($style)'
+
+[hostname]
+ssh_only = false
+style = 'bold fg:color_host'
+format = '[@$hostname]($style) '
+
+[directory]
+disabled = false
+style = 'bold fg:color_dir'
+format = '[ $path]($style) '
+truncation_length = 3
+
+[git_branch]
+disabled = false
+symbol = ' '
+style = 'bold fg:color_git'
+format = '[$symbol$branch]($style) '
+
+[time]
+disabled = false
+time_format = '%R'
+style = 'fg:color_time'
+format = '[ $time]($style) '
+
+[fill]
+symbol = ' '
+
+[cmd_duration]
+min_time = 500
+show_milliseconds = true
+style = 'fg:color_time'
+format = '[󱎫 $duration]($style)'
+
+[character]
+success_symbol = '[❯❯](#cba6f7)'
+error_symbol = '[❯❯](bold red)'
