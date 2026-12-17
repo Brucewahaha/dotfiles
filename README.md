@@ -4,7 +4,7 @@
 
 **已有旧版配置？** 先看 [旧版升级步骤](docs/maintenance.md#从旧版配置升级)，可保留机器上的组件选择与个性化设置。
 
-**操作手册**：[tmux](docs/tmux.md) · [Neovim](docs/neovim.md) · [Vim](docs/vim.md) · [Zsh、Starship、Kitty 与桌面](docs/usage.md) · [同步、更新与回退](docs/maintenance.md)
+**操作手册**：[Zsh、Zimfw 和 Starship 安装与自动加载](#zsh-安装与自动加载) · [tmux](docs/tmux.md) · [Neovim](docs/neovim.md) · [Vim](docs/vim.md) · [Zsh、Starship、Kitty 与桌面](docs/usage.md) · [同步、更新与回退](docs/maintenance.md)
 
 在已部署的机器上离线查看：
 
@@ -64,6 +64,60 @@ chezmoi init --apply Brucewahaha/dotfiles
 sudo apt install bat fzf ripgrep fd-find zoxide direnv    # Debian / Ubuntu
 brew install bat fzf ripgrep fd zoxide direnv lsd tealdeer yazi atuin
 ```
+
+## Zsh 安装与自动加载
+
+Zimfw 管理插件，Starship 渲染提示符。两者在**每次打开交互式 Zsh** 时自动加载，不需要 systemd、桌面自启动项，也不必每次登录重新安装。`installPlugins` 只控制部署时是否安装插件，不控制启动时是否加载。
+
+### 1. 安装一次
+
+先准备 Git、Zsh 和 chezmoi（见[新机器三步](#新机器三步)）。如果用 Homebrew，可以执行 `brew install starship`。若没有 Starship，也可以用官方安装器：
+
+```sh
+mkdir -p "$HOME/.local/bin"
+export PATH="$HOME/.local/bin:$PATH"
+curl -fsSL https://starship.rs/install.sh | sh -s -- --bin-dir "$HOME/.local/bin"
+starship --version
+```
+
+选择含 `zsh` 的预设或在 `custom` 中勾选 `zsh`。全新机器用 `chezmoi init --apply Brucewahaha/dotfiles`，旧版机器按[升级步骤](docs/maintenance.md#从旧版配置升级)操作。插件问题选 `yes` 后完整 `apply` 会安装 Zimfw 和模块，**不会安装 Starship 本体**。
+
+若之前选了 `no` 或插件缺失，部署配置后手动运行一次：
+
+```sh
+~/.config/zsh/bootstrap-zsh.sh
+```
+
+### 2. 让新终端默认进入 Zsh
+
+先运行 `zsh -il` 试用，输入 `exit` 返回原 Shell。执行 `echo "$SHELL"` 查看登录环境中的默认 Shell；Linux 也可用 `getent passwd "$(id -un)" | cut -d: -f7` 核对账户设置。若已是 Zsh，跳过下面的 `chsh`。
+
+```sh
+command -v zsh                       # 确认这个路径在 /etc/shells 中
+cat /etc/shells
+chsh -s "$(command -v zsh)"          # 修改当前用户的登录 Shell
+```
+
+注销桌面并重新登录，或断开 SSH 后重新连接。只想立即切换当前终端用 `exec zsh -l`，它不会永久修改登录 Shell。若终端配置指定了 Bash，需改回“使用默认 Shell”。无法使用 `chsh` 的 Kitty 用户可在 `~/.config/kitty/local.conf` 写 `shell /bin/zsh --login`，路径按实际情况调整。
+
+### 3. 验证自动加载
+
+**直接打开一个新终端**，不要先手动运行 `zsh`。依次检查：
+
+```sh
+echo "$ZSH_VERSION"           # 应显示版本；为空说明当前不是 Zsh
+echo "$ZDOTDIR"               # 应为 ~/.config/zsh 展开后的路径
+whence -w zimfw starship       # 预期 zimfw: function、starship: command
+zimfw list                     # 列出插件
+sleep 1                        # 下一条提示符第一行右端应显示约 1 秒的耗时
+```
+
+仓库已经配置好 `~/.zshenv` → `~/.config/zsh/.zshrc` → `core.zsh`。其中 `core.zsh` 加载 `$ZIM_HOME/init.zsh` 并执行 `eval "$(starship init zsh)"`，无需再往 `~/.zshrc` 追加初始化代码。
+
+- **Zsh 已启动但两个都没加载**：先查 `chezmoi status`，确认启用了 `zsh` 并部署了 `~/.zshenv` 和 `~/.config/zsh/`。本机定制写 `local.zsh`。
+- **只有 Zimfw 缺失**：重新执行上面的 `bootstrap-zsh.sh`，然后 `exec zsh -l`。`zimfw` 是 Zsh 函数，不是独立程序。
+- **只有 Starship 缺失**：检查 `command -v starship`、`echo "$STARSHIP_CONFIG"` 和 `~/.config/starship.toml`。只有图标变方块时，在终端选用 Nerd Font。
+- **只有 tmux 还在用 Bash**：运行 `tmux show -gv default-shell` 检查。需要时在 `~/.tmux.local.conf` 写 `set -g default-shell /bin/zsh`（按实际路径调整），执行 `tmux source-file ~/.tmux.conf`，再新建窗格。已有窗格不会自行切换 Shell。
 
 ## 单独选择软件
 

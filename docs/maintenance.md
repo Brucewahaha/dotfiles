@@ -15,7 +15,7 @@ chezmoi diff
 
 若 Git 有未提交修改，先保存并提交需要共享的内容。若家目录有独有修改，先备份，或把本机专用设置移到 [本机覆盖文件](../README.md#只在本机生效的改动)。尤其检查 `~/.zshrc` 里的 PATH 和工具初始化，`~/.config/nvim/` 中直接编辑过的 Lua，以及 `~/.tmux.conf`。旧 `.zshrc` 不应在 `local.zsh` 中整份重新加载。
 
-启用 Zsh 的电脑需要 Git、Zsh 和 [Starship](../README.md#新机器三步)。`command -v starship` 找不到时先安装。启用 Neovim 的电脑先确认 `nvim --version` 为 0.11+。使用近期版本的 chezmoi，本仓库已用 2.70.2 验证多选模板。
+启用 Zsh 的电脑需要 Git、Zsh 和 [Starship](../README.md#zsh-安装与自动加载)。`command -v starship` 找不到时先安装。启用 Neovim 的电脑先确认 `nvim --version` 为 0.11+。使用近期版本的 chezmoi，本仓库已用 2.70.2 验证多选模板。
 
 ```sh
 chezmoi update --apply=false   # 先更新已有源码，暂不覆盖家目录

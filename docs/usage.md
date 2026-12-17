@@ -17,6 +17,8 @@ chezmoi forget <target-path>     # 退出管理，保留本机文件
 
 ## Zsh
 
+首次安装、让每次登录自动加载、检查默认 Shell 和 tmux 排错，见 [Zsh 安装与自动加载](../README.md#zsh-安装与自动加载)。
+
 Zsh 入口是 `~/.zshenv` 和 `~/.config/zsh/.zshrc`。Zimfw 按 `~/.config/zsh/.zimrc` 管理模块，只加载 OMZ 来源的四个插件及必要函数，不启动 OMZ 框架。增加模块后运行 `zimfw install`，调整加载顺序后运行 `zimfw build`，再 `exec zsh`。
 
 Starship 读取 `~/.config/starship.toml`。第一行以橘黄色的 `用户名@主机名` 开头，`$time` 显示时钟，`$fill` 把 `$cmd_duration` 推到右端；`min_time = 500` 只显示耗时至少半秒的命令。第二行的 `❯❯` 按退出状态变色。若想仅本机换主题，在 `local.zsh` 里设置 `export STARSHIP_CONFIG="$HOME/.config/starship.local.toml"`，再创建相应文件。
