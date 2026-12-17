@@ -45,7 +45,8 @@ class SetupTests(unittest.TestCase):
         self.cm('init', '--promptDefaults')
         managed = set(self.cm('managed').splitlines())
         self.assertTrue({'.zshenv', '.tmux.conf', '.vimrc'} <= managed)
-        self.assertTrue({'.config/starship.toml', '.config/zsh/.zimrc'} <= managed)
+        self.assertIn('.config/starship.toml', managed)
+        self.assertNotIn('.config/zsh/.zimrc', managed)
         self.assertNotIn('.p10k.zsh', managed)
         self.assertEqual(self.cm('managed', '--include=scripts,symlinks'), '')
         self.assertFalse({'.config/nvim', '.config/systemd', '.local/share'} & managed)
@@ -102,13 +103,12 @@ class SetupTests(unittest.TestCase):
         git = self.root / 'git'
         git.write_text('''#!/bin/sh
 set -eu
-[ "$1" = clone ] && [ ! -e "$5" ] || exit 1
+[ "$1" = clone ] && [ "$2" = --depth ] && [ "$3" = 1 ] && [ ! -e "$5" ] || exit 1
+name=${5##*/}
+echo "$name" >> "$HOME/clones"
+if [ "$name" = zsh-autosuggestions ] && [ -f "$HOME/offline" ]; then exit 1; fi
 mkdir -p "$5/.git"
-cat > "$5/zimfw.zsh" <<'EOF'
-[[ $1 = install && -r $ZIM_CONFIG_FILE ]] || exit 1
-print '# initialized' > "$ZIM_HOME/init.zsh"
-print -r -- "$ZIM_CONFIG_FILE" >> "$ZIM_HOME/calls"
-EOF
+echo '# plugin' > "$5/$name.zsh"
 ''')
         git.chmod(0o755)
         curl = self.root / 'curl'
@@ -129,13 +129,20 @@ EOF
         for tool in ['chezmoi', 'zsh', 'mkdir', 'mktemp', 'tar', 'cat', 'rm', 'chmod', 'head', 'sh']:
             (self.root / tool).symlink_to(shutil.which(tool))
         from unittest.mock import patch
+        (self.root / 'sleep').symlink_to('/bin/true')
         with patch.dict(os.environ, HOME=str(self.home), XDG_DATA_HOME=str(self.home / 'data'), PATH=str(self.root)):
+            (self.home / 'offline').touch()
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.cm('apply')
+            self.assertEqual((self.home / 'clones').read_text().splitlines(),
+                             ['zsh-autosuggestions'] * 3 + ['zsh-syntax-highlighting'])
+            (self.home / 'offline').unlink()
             self.cm('apply')
             self.cm('apply')
             subprocess.run([self.home / '.config/zsh/bootstrap-zsh.sh'], check=True, capture_output=True)
         self.assertEqual((self.home / 'downloads').read_text().splitlines(), ['download'])
-        calls = (self.home / 'data/zim/calls').read_text().splitlines()
-        self.assertEqual(calls, [str(self.home / '.config/zsh/.zimrc')] * 2)
+        self.assertEqual((self.home / 'clones').read_text().splitlines(),
+                         ['zsh-autosuggestions'] * 3 + ['zsh-syntax-highlighting', 'zsh-autosuggestions'])
 
 
 if __name__ == '__main__':

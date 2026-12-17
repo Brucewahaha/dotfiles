@@ -1,8 +1,3 @@
-# Distinguish vi command mode (steady block) from insert mode (blinking block).
-VI_MODE_SET_CURSOR=true
-VI_MODE_CURSOR_NORMAL=2
-VI_MODE_CURSOR_INSERT=1
-
 # Make user-installed commands available before detecting shell integrations.
 [ -r "$HOME/.local/bin/env" ] && source "$HOME/.local/bin/env"
 typeset -U path PATH
@@ -48,16 +43,14 @@ SAVEHIST=50000
 
 setopt extended_history share_history hist_ignore_space hist_ignore_dups hist_expire_dups_first
 setopt auto_cd interactive_comments
-bindkey -v
+bindkey -e
 autoload -Uz compinit
 compinit -i -d "$ZSH_COMPDUMP"
 
-# Zimfw generates init.zsh during bootstrap. Shell startup stays offline.
-ZIM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/zim"
-ZIM_CONFIG_FILE="$HOME/.config/zsh/.zimrc"
-zstyle ':omz:alpha:lib:git' async-prompt no
-if [[ -r "$ZIM_HOME/init.zsh" ]]; then
-    source "$ZIM_HOME/init.zsh"
+# Load plugins independently, even if a previous installation was interrupted.
+ZSH_PLUGIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
+if [[ -r "$ZSH_PLUGIN_DIR/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
+    source "$ZSH_PLUGIN_DIR/zsh-autosuggestions/zsh-autosuggestions.zsh"
 fi
 
 # 加载个人别名
@@ -114,50 +107,36 @@ fi
 
 if (( ! ATUIN_LOADED )); then
     bindkey -M emacs '^R' history-incremental-search-backward
-    bindkey -M viins '^R' history-incremental-search-backward
 fi
 unset ATUIN_LOADED atuin_init
 
-# Keep familiar Emacs editing keys in vi insert mode.
-bindkey -M viins '^A' beginning-of-line
-bindkey -M viins '^E' end-of-line
-bindkey -M viins '^B' backward-char
-bindkey -M viins '^F' forward-char
-bindkey -M viins '^P' up-history
-bindkey -M viins '^N' down-history
-bindkey -M viins '^H' backward-delete-char
-bindkey -M viins '^?' backward-delete-char
-bindkey -M viins '^W' backward-kill-word
-bindkey -M viins '^U' backward-kill-line
-bindkey -M viins '^K' kill-line
-bindkey -M viins '^D' delete-char-or-list
-bindkey -M viins '^Y' yank
-bindkey -M viins '^_' undo
-bindkey -M viins '^[b' backward-word
-bindkey -M viins '^[f' forward-word
-
-# Edit long command lines in Vim with Ctrl-X Ctrl-E from either vi mode.
+# Native ZLE editing: Ctrl-X Ctrl-E opens the current buffer in $VISUAL.
+bindkey '^U' backward-kill-line
 autoload -Uz edit-command-line
 zle -N edit-command-line
 bindkey -M emacs '^X^E' edit-command-line
-bindkey -M viins '^X^E' edit-command-line
-bindkey -M vicmd '^X^E' edit-command-line
 
 # Check the running shell, not just the presence of files in the source repository.
 dotfiles-check() {
     local failed=0 name
-    for name in zimfw _zsh_autosuggest_start _zsh_highlight git_current_branch extract web_search; do
+    for name in _zsh_autosuggest_start _zsh_highlight; do
         if (( $+functions[$name] )); then
             print -r -- "[OK] $name"
         else
-            print -r -- "[FAIL] $name not loaded"
+            print -r -- "[FAIL] $name 未加载；运行 ~/.config/zsh/bootstrap-zsh.sh 后重开终端"
             failed=1
         fi
     done
+    if [[ $(bindkey '^X^E') == *edit-command-line ]] && command -v "${VISUAL:-${EDITOR:-vi}}" >/dev/null; then
+        print -r -- "[OK] Ctrl+X Ctrl+E → ${VISUAL:-${EDITOR:-vi}}"
+    else
+        print -r -- '[FAIL] 检查 Vim 是否安装、VISUAL/EDITOR 和 Ctrl+X Ctrl+E 绑定'
+        failed=1
+    fi
     if (( $+commands[starship] )) && [[ $PROMPT == *starship* && -r $STARSHIP_CONFIG ]] && starship --version >/dev/null; then
         print -r -- "[OK] Starship: $STARSHIP_CONFIG"
     else
-        print -r -- '[FAIL] Check Starship, STARSHIP_CONFIG and the active prompt'
+        print -r -- '[FAIL] 检查 starship --version、STARSHIP_CONFIG 和提示符初始化'
         failed=1
     fi
     return $failed
@@ -172,6 +151,6 @@ if (( $+commands[starship] )); then
 fi
 
 # Syntax highlighting must be loaded after all other ZLE widgets and hooks.
-if [[ -r ${ZSH_HIGHLIGHT_FILE:-} ]]; then
-    source "$ZSH_HIGHLIGHT_FILE"
+if [[ -r "$ZSH_PLUGIN_DIR/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then
+    source "$ZSH_PLUGIN_DIR/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 fi

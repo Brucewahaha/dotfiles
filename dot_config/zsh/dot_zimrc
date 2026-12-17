@@ -1,9 +1,0 @@
-# Reuse the four plugins and their helpers, without starting the OMZ framework.
-zmodule ohmyzsh/ohmyzsh --source lib/functions.zsh --source lib/clipboard.zsh --source lib/git.zsh
-zmodule ohmyzsh/ohmyzsh --root plugins/git
-zmodule ohmyzsh/ohmyzsh --root plugins/extract
-zmodule ohmyzsh/ohmyzsh --root plugins/web-search
-zmodule ohmyzsh/ohmyzsh --root plugins/vi-mode
-zmodule zsh-users/zsh-autosuggestions
-# Source after local keybindings and widgets in core.zsh.
-zmodule zsh-users/zsh-syntax-highlighting --cmd 'ZSH_HIGHLIGHT_FILE={}/zsh-syntax-highlighting.zsh'

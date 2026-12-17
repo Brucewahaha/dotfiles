@@ -26,9 +26,9 @@ chezmoi status
 ```
 
 - `custom` 会把旧 `enable_*` 转成多选默认项。检查桌面和勾选项；无桌面选 `core`。想用原来的选择也可以将第二步换成 `chezmoi init`，首次出现预设问题时选 `custom`。`server` 只含 Zsh、tmux、Vim。
-- 想自动安装 Zimfw、Starship 和 TPM，最后一项输入 `y`。若选 `no`，需要时手动执行 `~/.config/zsh/bootstrap-zsh.sh`、`~/.local/bin/bootstrap-tmux` 中对应的命令。旧 `installZshTools` 已停用，其他 CLI 工具由系统包管理器维护。
+- 想自动安装自动建议、语法高亮、Starship 和 TPM，最后一项输入 `y`。若选 `no`，需要时手动执行 `~/.config/zsh/bootstrap-zsh.sh`、`~/.local/bin/bootstrap-tmux` 中对应的命令。旧 `installZshTools` 已停用，其他 CLI 工具由系统包管理器维护。
 - 旧 LightDM 设置不再随 `apply` 部署。升级个人配置不需要重跑 `system/debian` 的系统安装脚本。
-- Zsh：先另开终端运行 `zsh -il`，确认提示符、历史、`zimfw list` 正常，再在原终端 `exec zsh -l`。旧 OMZ、P10k、历史和本机文件不会因退出管理而自动删除。Zimfw 仍会使用自己目录里的部分 OMZ 插件源码。
+- Zsh：新版不再下载 OMZ 和 Zimfw。即使旧安装卡在 `modules/ohmyzsh not found`，也不用修复它。完整安装的两个旧插件可从 `~/.local/share/zim/modules/` 复用，缺少的分别浅克隆，网络失败各最多尝试三次。`exec zsh -l` 后运行 `dotfiles-check`；旧 `.zimrc` 和 `zim` 目录不再加载，不用先删除。
 - tmux：有旧会话时在对应服务内执行 `tmux source-file ~/.tmux.conf`，新前缀为 `Ctrl+B`。Vim 重新打开即可。
 - Neovim：关闭旧实例，重新打开，等 Lazy 安装完毕，执行 `:Lazy restore` 对齐仓库锁文件后重启。如果有本机插件版本修改，先备份 `lazy-lock.json`。不要用 `:Lazy update` 代替还原。
 
@@ -114,7 +114,7 @@ chezmoi status
 | 对象 | 安装或修复 | 更新与生效 |
 |---|---|---|
 | chezmoi / Vim / tmux / Starship | 系统包管理器或 [README 安装命令](../README.md) | 用原安装方式更新；Vim 重开，tmux 配置用前缀 `R` 重载，Starship 改主题后下一个提示符生效 |
-| Zimfw 和模块 | `~/.config/zsh/bootstrap-zsh.sh` | `~/.config/zsh/bootstrap-zsh.sh --update`，然后 `exec zsh -l`；只更新模块用 `zimfw update` |
+| Zsh 自动建议与语法高亮 | `~/.config/zsh/bootstrap-zsh.sh` | `~/.config/zsh/bootstrap-zsh.sh --update`，然后 `exec zsh -l` |
 | TPM / tmux 插件 | `~/.local/bin/bootstrap-tmux` | 脚本加 `--update` 更新 TPM；前缀 `U` 更新插件，`I` 安装缺少的插件 |
 | Neovim 插件 | 首次打开自动安装；`:Lazy install` 补缺 | `:Lazy update` 升级；`:Lazy restore` 按锁文件还原，重开 Neovim |
 | Neovim 语言工具 | `:Mason` 或 `:MasonInstall lua-language-server stylua` | `:Mason` 查看可更新项，`:TSUpdate` 更新 Treesitter 解析器 |
@@ -126,6 +126,6 @@ Neovim 需要 0.11+；Debian/Ubuntu 系统包较旧时先查 `nvim --version`。
 - **刚改错了家目录文件**：先看 `chezmoi diff ~/.vimrc`；确认本机修改可以丢弃，再 `chezmoi apply ~/.vimrc`。若改坏的是仓库源码，先恢复源码。
 - **恢复某次提交中的单个文件**：`repo="$(chezmoi source-path)"`，运行 `git -C "$repo" log --oneline -- dot_vimrc` 找到正确版本。确认不需要当前未提交的文件内容后，执行 `git -C "$repo" restore --source=提交号 -- dot_vimrc`，检查 `chezmoi diff ~/.vimrc` 再部署。
 - **想停用配置**：从本机 `custom` 多选取消。已有文件、插件与应用会留下；例如停用 Zsh 后，原 `~/.zshenv` 仍可能设置 `ZDOTDIR`。`chezmoi forget` 会改动共享源码，不适合仅停用一台机器。
-- **配置没生效**：`chezmoi managed` 查范围，`chezmoi source-path ~/.vimrc` 查实际源文件，再检查本机覆盖。新 Shell 中查 `echo "$ZDOTDIR"` 和 `whence -v zimfw starship`。插件目录丢失时手动执行上表安装脚本。
+- **配置没生效**：`chezmoi managed` 查范围，`chezmoi source-path ~/.vimrc` 查实际源文件，再检查本机覆盖。新 Shell 中查 `echo "$ZDOTDIR"` 和 `dotfiles-check`。插件目录丢失时手动执行上表安装脚本。
 - **SSH 里提示 unknown terminal**：在目标机检查 `infocmp "$TERM"`。用 `tmux-256color` 时 Debian/Ubuntu 可安装 `ncurses-term`；不便安装时可在启动 tmux 的机器上用 `~/.tmux.local.conf` 设置 `set -g default-terminal 'screen-256color'` 并新建窗格。
 - **本机差异不清楚**：`chezmoi diff` 可能包含私人内容，分享前只截取相关键位或错误。`chezmoi doctor` 可检查安装环境。

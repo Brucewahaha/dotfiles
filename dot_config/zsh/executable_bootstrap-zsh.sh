@@ -27,15 +27,50 @@ fi
 version=$(starship --version)
 printf '%s\n' "$version" | head -n 1
 
-echo '[Zimfw] Preparing framework and modules ...'
-export ZIM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/zim"
-export ZIM_CONFIG_FILE="$HOME/.config/zsh/.zimrc"
-repo="$ZIM_HOME/zimfw"
-if [ ! -d "$repo/.git" ]; then
-    git clone --depth 1 https://github.com/zimfw/zimfw.git "$repo"
-elif [ "$action" = update ]; then
-    git -C "$repo" pull --ff-only
-fi
-zsh -f -c 'source "$ZIM_HOME/zimfw/zimfw.zsh" "$1"' bootstrap "$action"
-test -s "$ZIM_HOME/init.zsh" || { echo 'Missing Zimfw init.zsh' >&2; exit 1; }
-echo '[Zsh] Ready. Run exec zsh -l, then dotfiles-check.'
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+plugins="$data/zsh/plugins"
+mkdir -p "$plugins"
+
+retry() {
+    attempt=1
+    until "$@"; do
+        if [ "$attempt" -ge 3 ]; then return 1; fi
+        attempt=$((attempt + 1))
+        echo "[Zsh] 下载失败，重试 $attempt/3 ..." >&2
+        sleep 2
+    done
+}
+
+install_plugin() {
+    name=$1
+    dest="$plugins/$name"
+    url="https://github.com/zsh-users/$name.git"
+    old="$data/zim/modules/$name"
+    if [ ! -e "$dest" ]; then
+        # Reuse complete Git checkouts from earlier deployments, not Zim's init.zsh.
+        if [ -d "$old/.git" ] && [ -s "$old/$name.zsh" ] && [ "$(git -C "$old" remote get-url origin)" = "$url" ]; then
+            echo "[Zsh] 从旧安装复用 $name"
+            git clone --no-hardlinks "$old" "$dest" || return 1
+            git -C "$dest" remote set-url origin "$url" || return 1
+        else
+            echo "[Zsh] 下载 $name"
+            retry git clone --depth 1 "$url" "$dest" || return 1
+        fi
+    fi
+    if [ "$action" = update ]; then
+        [ -d "$dest/.git" ] || return 1
+        retry git -C "$dest" pull --ff-only || return 1
+    fi
+    [ -s "$dest/$name.zsh" ] || return 1
+    echo "[OK] $name"
+}
+
+failed=0
+for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+    if ! install_plugin "$plugin"; then
+        echo "[FAIL] $plugin：检查网络和 $plugins/$plugin，修复后重新运行本脚本。" >&2
+        failed=1
+    fi
+done
+echo '[Zsh] 运行 exec zsh -l，然后用 dotfiles-check 验证。'
+exit "$failed"
