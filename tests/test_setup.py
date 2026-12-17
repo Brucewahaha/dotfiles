@@ -31,7 +31,7 @@ class SetupTests(unittest.TestCase):
         if components:
             flags.extend(['--promptMultichoice', 'Components=' + '/'.join(components)])
         if plugins:
-            flags.extend(['--promptBool', 'Install selected Zsh/tmux plugins via Git?=true'])
+            flags.extend(['--promptBool', 'Install selected plugins and Starship (Zsh) on chezmoi apply?=true'])
         self.cm(*flags)
         self.cm('apply', '--dry-run')
         return set(self.cm('managed').splitlines())
@@ -97,9 +97,8 @@ class SetupTests(unittest.TestCase):
             self.assertEqual((self.home / name).read_text(), 'local settings\n')
 
     def test_zsh_bootstrap_is_repeatable(self):
-        self.select('custom', 'zsh')
-        self.assertEqual(self.cm('managed', '--include=scripts'), '')
-        self.cm('apply')
+        self.select('custom', 'zsh', plugins=True)
+        self.assertFalse((self.home / '.local/bin/starship').exists())
         git = self.root / 'git'
         git.write_text('''#!/bin/sh
 set -eu
@@ -107,14 +106,34 @@ set -eu
 mkdir -p "$5/.git"
 cat > "$5/zimfw.zsh" <<'EOF'
 [[ $1 = install && -r $ZIM_CONFIG_FILE ]] || exit 1
+print '# initialized' > "$ZIM_HOME/init.zsh"
 print -r -- "$ZIM_CONFIG_FILE" >> "$ZIM_HOME/calls"
 EOF
 ''')
         git.chmod(0o755)
-        env = dict(os.environ, HOME=str(self.home), XDG_DATA_HOME=str(self.home / 'data'),
-                   PATH=f'{self.root}:/usr/bin:/bin')
-        for _ in range(2):
-            subprocess.run([self.home / '.config/zsh/bootstrap-zsh.sh'], env=env, check=True)
+        curl = self.root / 'curl'
+        curl.write_text('''#!/bin/sh
+set -eu
+[ "$4" = https://starship.rs/install.sh ] && [ "$5" = -o ] || exit 1
+echo download >> "$HOME/downloads"
+cat > "$6" <<'EOF'
+set -eu
+[ "$1" = --yes ] && [ "$2" = --bin-dir ] && [ "$3" = "$HOME/.local/bin" ] || exit 1
+echo '#!/bin/sh' > "$3/starship"
+echo 'echo starship-test' >> "$3/starship"
+chmod +x "$3/starship"
+EOF
+''')
+        curl.chmod(0o755)
+        import shutil
+        for tool in ['chezmoi', 'zsh', 'mkdir', 'mktemp', 'tar', 'cat', 'rm', 'chmod', 'head', 'sh']:
+            (self.root / tool).symlink_to(shutil.which(tool))
+        from unittest.mock import patch
+        with patch.dict(os.environ, HOME=str(self.home), XDG_DATA_HOME=str(self.home / 'data'), PATH=str(self.root)):
+            self.cm('apply')
+            self.cm('apply')
+            subprocess.run([self.home / '.config/zsh/bootstrap-zsh.sh'], check=True, capture_output=True)
+        self.assertEqual((self.home / 'downloads').read_text().splitlines(), ['download'])
         calls = (self.home / 'data/zim/calls').read_text().splitlines()
         self.assertEqual(calls, [str(self.home / '.config/zsh/.zimrc')] * 2)
 

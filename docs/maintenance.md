@@ -15,18 +15,18 @@ chezmoi diff
 
 若 Git 有未提交修改，先保存并提交需要共享的内容。若家目录有独有修改，先备份，或把本机专用设置移到 [本机覆盖文件](../README.md#只在本机生效的改动)。尤其检查 `~/.zshrc` 里的 PATH 和工具初始化，`~/.config/nvim/` 中直接编辑过的 Lua，以及 `~/.tmux.conf`。旧 `.zshrc` 不应在 `local.zsh` 中整份重新加载。
 
-启用 Zsh 的电脑需要 Git、Zsh 和 [Starship](../README.md#zsh-安装与自动加载)。`command -v starship` 找不到时先安装。启用 Neovim 的电脑先确认 `nvim --version` 为 0.11+。使用近期版本的 chezmoi，本仓库已用 2.70.2 验证多选模板。
+启用 Zsh 的电脑需要 Git 和 Zsh。若尚未安装 Starship，准备 `curl` 和 `tar`，选自动安装即可。启用 Neovim 的电脑先确认 `nvim --version` 为 0.11+。使用近期版本的 chezmoi，本仓库已用 2.70.2 验证多选模板。
 
 ```sh
 chezmoi update --apply=false   # 先更新已有源码，暂不覆盖家目录
 chezmoi init --prompt          # 重新生成本机配置，选择 custom、桌面和组件
 chezmoi diff                   # 确认文件和插件脚本
-chezmoi apply                  # 完整部署
+chezmoi apply --verbose        # 完整部署；init --prompt 本身不会下载插件
 chezmoi status
 ```
 
 - `custom` 会把旧 `enable_*` 转成多选默认项。检查桌面和勾选项；无桌面选 `core`。想用原来的选择也可以将第二步换成 `chezmoi init`，首次出现预设问题时选 `custom`。`server` 只含 Zsh、tmux、Vim。
-- 想自动安装 Zimfw 和 TPM，插件问题选 `yes`。若选 `no`，需要插件时手动执行 `~/.config/zsh/bootstrap-zsh.sh`、`~/.local/bin/bootstrap-tmux` 中对应的命令。旧 `installZshTools` 已停用，独立 CLI 工具由系统包管理器维护。
+- 想自动安装 Zimfw、Starship 和 TPM，最后一项输入 `y`。若选 `no`，需要时手动执行 `~/.config/zsh/bootstrap-zsh.sh`、`~/.local/bin/bootstrap-tmux` 中对应的命令。旧 `installZshTools` 已停用，其他 CLI 工具由系统包管理器维护。
 - 旧 LightDM 设置不再随 `apply` 部署。升级个人配置不需要重跑 `system/debian` 的系统安装脚本。
 - Zsh：先另开终端运行 `zsh -il`，确认提示符、历史、`zimfw list` 正常，再在原终端 `exec zsh -l`。旧 OMZ、P10k、历史和本机文件不会因退出管理而自动删除。Zimfw 仍会使用自己目录里的部分 OMZ 插件源码。
 - tmux：有旧会话时在对应服务内执行 `tmux source-file ~/.tmux.conf`，新前缀为 `Ctrl+B`。Vim 重新打开即可。
@@ -59,7 +59,20 @@ chezmoi apply
 chezmoi status
 ```
 
-`server` 适合远程终端；已有 GNOME/KDE 等桌面可选 `desktop`；只想要 Vim 与 tmux 则选 `custom` → `core`。`installPlugins` 默认关闭；打开后仅 Zsh/tmux 的安装脚本会自动运行，软件本体仍需另装。脚本首次启用或内容变化时执行，删除插件后可用下表的命令手动修复。
+`server` 适合远程终端；已有 GNOME/KDE 等桌面可选 `desktop`；只想要 Vim 与 tmux 则选 `custom` → `core`。`installPlugins` 默认关闭；打开后 Zsh/tmux 的安装脚本会自动运行，Zsh 脚本也会补装 Starship。脚本首次启用或内容变化时执行，删除插件后可用下表的命令手动修复。
+
+## 安装验收
+
+`chezmoi status` 无输出表示受管路径没有差异，不代表软件已安装。只检查选中的组件：
+
+| 检查 | 操作与预期 |
+|---|---|
+| 选择是否保存 | `grep -E '^(components|installPlugins)' ~/.config/chezmoi/chezmoi.toml`；确认含 `zsh` 和 `installPlugins = true` |
+| 自动安装脚本是否被选中 | `chezmoi managed --include=scripts` 应列出对应的 `bootstrap_zsh.sh` 或 `bootstrap_tmux.sh`，不代表每次都会重新执行 |
+| Zsh 与提示符 | `exec zsh -l` 后执行 `dotfiles-check`，全部 `[OK]`；`sleep 1` 后提示符应显示耗时。找不到检查命令时核对 `echo "$ZDOTDIR"` 及是否已应用新版 `core.zsh` |
+| tmux | `tmux new -As work` 后执行 `tmux show -gv prefix` 和 `tmux showw -gv mode-keys`，预期 `C-b` 和 `vi`。`tmux list-keys -T prefix I` 可检查 TPM 安装键 |
+| Vim | `vim` 打开后 `:echo $MYVIMRC` 指向 `~/.vimrc`，`:set number?` 显示 `number` |
+| Neovim | `:Lazy` 确认没有安装失败，`:checkhealth` 核对需要的工具，`Space sf` 应打开文件搜索 |
 
 ## 修改并推送共享配置
 

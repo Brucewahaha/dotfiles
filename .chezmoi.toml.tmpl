@@ -19,7 +19,7 @@
 {{- end -}}
 {{- $plugins := false -}}
 {{- if or (has "zsh" $enabled) (has "tmux" $enabled) -}}
-  {{- $plugins = promptBoolOnce . "installPlugins" "Install selected Zsh/tmux plugins via Git?" false -}}
+  {{- $plugins = promptBoolOnce . "installPlugins" "Install selected plugins and Starship (Zsh) on chezmoi apply?" false -}}
 {{- end -}}
 umask = 0o022
 

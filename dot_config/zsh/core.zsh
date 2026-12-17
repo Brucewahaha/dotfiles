@@ -143,6 +143,26 @@ bindkey -M emacs '^X^E' edit-command-line
 bindkey -M viins '^X^E' edit-command-line
 bindkey -M vicmd '^X^E' edit-command-line
 
+# Check the running shell, not just the presence of files in the source repository.
+dotfiles-check() {
+    local failed=0 name
+    for name in zimfw _zsh_autosuggest_start _zsh_highlight git_current_branch extract web_search; do
+        if (( $+functions[$name] )); then
+            print -r -- "[OK] $name"
+        else
+            print -r -- "[FAIL] $name not loaded"
+            failed=1
+        fi
+    done
+    if (( $+commands[starship] )) && [[ $PROMPT == *starship* && -r $STARSHIP_CONFIG ]] && starship --version >/dev/null; then
+        print -r -- "[OK] Starship: $STARSHIP_CONFIG"
+    else
+        print -r -- '[FAIL] Check Starship, STARSHIP_CONFIG and the active prompt'
+        failed=1
+    fi
+    return $failed
+}
+
 # Keep host-specific aliases and environment variables out of chezmoi-managed files.
 [ -r "$HOME/.config/zsh/local.zsh" ] && source "$HOME/.config/zsh/local.zsh"
 

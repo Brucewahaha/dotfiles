@@ -10,6 +10,7 @@ for tool in git tmux; do
 done
 
 tpm_dir="$HOME/.tmux/plugins/tpm"
+echo '[tmux] Preparing TPM and plugins ...'
 if [ -d "$tpm_dir/.git" ]; then
     if [ "${1:-}" = --update ]; then git -C "$tpm_dir" pull --ff-only; fi
 elif [ -e "$tpm_dir" ]; then

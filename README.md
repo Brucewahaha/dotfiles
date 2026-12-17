@@ -1,6 +1,6 @@
 # Dotfiles
 
-用 [chezmoi](https://www.chezmoi.io/) 部署个人配置。系统提供软件，Git 安装 Zsh/tmux 插件，本机偏好放到单独的覆盖文件。
+用 [chezmoi](https://www.chezmoi.io/) 部署个人配置。可自动安装 Zimfw、Starship 和 tmux 插件，本机偏好放到单独的覆盖文件。
 
 **已有旧版配置？** 先看 [旧版升级步骤](docs/maintenance.md#从旧版配置升级)，可保留机器上的组件选择与个性化设置。
 
@@ -35,14 +35,9 @@ curl -fsSL https://get.chezmoi.io | sh -s -- -b "$HOME/.local/bin"
 chezmoi --version
 ```
 
-`export` 对当前会话生效。仓库的 Zsh 会自动添加此目录；只用其他 Shell 时，记得把该行放进自己的启动文件。若需使用 [Starship](https://starship.rs/guide/#installation) 提示符且尚未安装，可执行：
+`export` 对当前会话生效。仓库的 Zsh 会自动添加此目录；只用其他 Shell 时，记得把该行放进自己的启动文件。自动下载 Starship 需要 `curl` 和 `tar`，已有 `starship` 时会跳过下载。
 
-```sh
-mkdir -p ~/.local/bin
-curl -fsSL https://starship.rs/install.sh | sh -s -- --bin-dir "$HOME/.local/bin"
-```
-
-2. 全新机器执行下面的命令，在 `Profile` 里选预设。希望同时安装 Zsh/tmux 插件就回答 `yes`（默认 `no`）。已有个人配置时，先看[迁移步骤](docs/maintenance.md#首次接管已有机器)。
+2. 全新机器执行下面的命令，在 `Profile` 里选预设。最后的布尔问题输入 `y` 回车，会在部署时为选中的 Zsh 安装 Zimfw、模块和缺少的 Starship，为选中的 tmux 安装 TPM 和插件。直接回车默认关闭。已有个人配置时，先看[迁移步骤](docs/maintenance.md#首次接管已有机器)。
 
 ```sh
 chezmoi init --apply Brucewahaha/dotfiles
@@ -71,18 +66,19 @@ Zimfw 管理插件，Starship 渲染提示符。两者在**每次打开交互式
 
 ### 1. 安装一次
 
-先准备 Git、Zsh 和 chezmoi（见[新机器三步](#新机器三步)）。如果用 Homebrew，可以执行 `brew install starship`。若没有 Starship，也可以用官方安装器：
+先准备 Git、Zsh、curl、tar 和 chezmoi（见[新机器三步](#新机器三步)）。选含 `zsh` 的预设或在 `custom` 勾选 `zsh`。已初始化的机器：
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-export PATH="$HOME/.local/bin:$PATH"
-curl -fsSL https://starship.rs/install.sh | sh -s -- --bin-dir "$HOME/.local/bin"
-starship --version
+chezmoi init --prompt        # 最后一项输 y 回车；只保存选择，到此退出是正常的
+grep '^installPlugins' ~/.config/chezmoi/chezmoi.toml  # 应为 true
+chezmoi managed --include=scripts  # 选了 zsh 时应有 bootstrap_zsh.sh
+chezmoi diff
+chezmoi apply --verbose      # 这一步才实际部署、运行需要执行的安装脚本
 ```
 
-选择含 `zsh` 的预设或在 `custom` 中勾选 `zsh`。全新机器用 `chezmoi init --apply Brucewahaha/dotfiles`，旧版机器按[升级步骤](docs/maintenance.md#从旧版配置升级)操作。插件问题选 `yes` 后完整 `apply` 会安装 Zimfw 和模块，**不会安装 Starship 本体**。
+也可以用 `chezmoi init --prompt --apply` 一步选择并部署。旧版机器先[拉取新版本](docs/maintenance.md#从旧版配置升级)。安装时会打印 `[Starship]` 和 `[Zimfw]`。脚本从 PATH（包括 `~/.local/bin`）查找 Starship，缺失时通过[官方安装器](https://starship.rs/guide/#installation)装到 `~/.local/bin`。想自己管理版本，可先用 `brew install starship` 等方式安装。
 
-若之前选了 `no` 或插件缺失，部署配置后手动运行一次：
+脚本是 `run_onchange`：上次成功后内容没变就不会重复运行，即使后来手动删了软件也一样。若之前选了 `no`、安装中断或要补装，先部署配置，再直接执行：
 
 ```sh
 ~/.config/zsh/bootstrap-zsh.sh
@@ -106,6 +102,8 @@ chsh -s "$(command -v zsh)"          # 修改当前用户的登录 Shell
 
 ```sh
 echo "$ZSH_VERSION"           # 应显示版本；为空说明当前不是 Zsh
+dotfiles-check                 # 当前 Zsh 的 Zimfw、插件和 Starship 应全部显示 [OK]
+chezmoi verify ~/.zshenv ~/.config/zsh ~/.config/starship.toml && echo 'Zsh 配置一致'
 echo "$ZDOTDIR"               # 应为 ~/.config/zsh 展开后的路径
 whence -w zimfw starship       # 预期 zimfw: function、starship: command
 zimfw list                     # 列出插件
@@ -121,13 +119,12 @@ sleep 1                        # 下一条提示符第一行右端应显示约 1
 
 ## 单独选择软件
 
-`custom` 选择的是**配置**。软件本体用系统包管理器安装；Zsh/tmux 插件可以由 chezmoi 自动安装。预设里的软件不必全部安装。
+`custom` 选择的是**配置**。除 Starship 可自动补装外，软件本体用系统包管理器安装；Zsh/tmux 插件可以由 chezmoi 自动安装。预设里的软件不必全部安装。
 
 例如在新 Debian / Ubuntu 机器上只用 Zsh（已安装 chezmoi）：
 
 ```sh
-sudo apt update && sudo apt install git zsh curl
-# 按上面的命令安装 Starship
+sudo apt update && sudo apt install git zsh curl tar
 chezmoi init --apply Brucewahaha/dotfiles
 # Profile 选 custom，Desktop 选 core，Components 只勾选 zsh，安装插件选 yes
 exec zsh -l
@@ -159,7 +156,7 @@ chezmoi apply
 开启 `installPlugins` 后，完整 apply 会联网安装选中组件的插件，无需 sudo。安装脚本变化后会再次执行，已有 Git 仓库默认不更新。也可在部署后手动安装或修复：
 
 ```sh
-~/.config/zsh/bootstrap-zsh.sh    # Zimfw、Git/解压/搜索/Vi 插件、自动建议、语法高亮
+~/.config/zsh/bootstrap-zsh.sh    # Starship、Zimfw、Git/解压/搜索/Vi 插件、自动建议、语法高亮
 ~/.local/bin/bootstrap-tmux       # TPM 及声明的插件
 ```
 

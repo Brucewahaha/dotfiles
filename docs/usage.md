@@ -26,7 +26,7 @@ Starship 读取 `~/.config/starship.toml`。第一行以橘黄色的 `用户名@
 手动安装或更新（需先选择并部署 Zsh）：
 
 ```sh
-~/.config/zsh/bootstrap-zsh.sh           # 安装 Zimfw 和缺少的模块，生成 init.zsh
+~/.config/zsh/bootstrap-zsh.sh           # 补装 Starship、Zimfw 和模块，生成 init.zsh
 ~/.config/zsh/bootstrap-zsh.sh --update  # 同时更新现有 Git 仓库
 ```
 
