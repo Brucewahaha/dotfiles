@@ -1,6 +1,6 @@
 # Custom Prompt · Starship Studio https://felipecm-br.github.io/starship-studio/
 "$schema" = 'https://starship.rs/config-schema.json'
-format = "$username$hostname$directory $git_branch$git_status $rust$nodejs$deno$python $time$fill$cmd_duration\n$character"
+format = '$username$hostname$directory([\[$git_branch$git_status\]](bold fg:color_git) )$rust$nodejs$deno$python$time$fill$cmd_duration$line_break$character'
 palette = 'starship_theme'
 
 [palettes.starship_theme]
@@ -15,30 +15,57 @@ color_time = '#2ac3de'
 show_always = true
 style_user = 'bold fg:color_host'
 style_root = 'bold fg:color_host'
-format = '[$user]($style)'
+format = '[\[$user]($style)'
 
 [hostname]
 ssh_only = false
 style = 'bold fg:color_host'
-format = '[@$hostname]($style) '
+format = '[@$hostname\]]($style) '
 
 [directory]
 disabled = false
 style = 'bold fg:color_dir'
-format = '[ $path]($style) '
+format = '[\[ $path\]]($style) '
 truncation_length = 3
 
 [git_branch]
 disabled = false
 symbol = ' '
 style = 'bold fg:color_git'
-format = '[$symbol$branch]($style) '
+format = '[$symbol$branch]($style)'
+
+[git_status]
+format = '( [$all_status$ahead_behind]($style))'
+style = 'bold fg:color_lang'
+conflicted = '=${count}'
+stashed = '\$${count}'
+deleted = '✘${count}'
+renamed = '»${count}'
+modified = '!${count}'
+staged = '+${count}'
+untracked = '?${count}'
+typechanged = 'T${count}'
+ahead = '↑${count}'
+behind = '↓${count}'
+diverged = '↑${ahead_count}↓${behind_count}'
+
+[rust]
+format = '[\[$symbol$version\]]($style) '
+
+[nodejs]
+format = '[\[$symbol$version\]]($style) '
+
+[deno]
+format = '[\[$symbol$version\]]($style) '
+
+[python]
+format = '[\[${symbol}${pyenv_prefix}$version( \($virtualenv\))\]]($style) '
 
 [time]
 disabled = false
 time_format = '%R'
 style = 'fg:color_time'
-format = '[ $time]($style) '
+format = '[\[ $time\]]($style) '
 
 [fill]
 symbol = ' '
@@ -47,7 +74,7 @@ symbol = ' '
 min_time = 500
 show_milliseconds = true
 style = 'fg:color_time'
-format = '[󱎫 $duration]($style)'
+format = '[\[󱎫 $duration\]]($style)'
 
 [character]
 success_symbol = '[❯❯](#cba6f7)'

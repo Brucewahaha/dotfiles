@@ -2,37 +2,53 @@
 
 部署、插件和本机覆盖见 [README](../README.md)。[更新与排错](maintenance.md) · [Vim](vim.md) · [tmux](tmux.md) · [Zsh](#zsh) · [Kitty](#kitty) · [Neovim](neovim.md) · [桌面与备份](#桌面与其他组件)
 
-## 日常维护
-
-```sh
-chezmoi update                  # 拉取并应用更新，可能触发已启用的插件脚本
-chezmoi status                  # 查看本机与受管配置的差异
-chezmoi diff                    # 预览变更
-chezmoi apply                   # 应用选中配置
-chezmoi re-add <target-path>     # 将本机修改写回源码
-chezmoi forget <target-path>     # 退出管理，保留本机文件
-```
-
-按路径 apply 前，仍须启用对应组件，例如 `chezmoi apply ~/.vimrc`。
-
 ## Zsh
 
-首次安装、让每次登录自动加载、检查默认 Shell 和 tmux 排错，见 [Zsh 安装与自动加载](../README.md#zsh-安装与自动加载)。
+[自动加载](../README.md#zsh-安装与自动加载) · [插件开关](../README.md#开关-zsh-插件) · [安装与更新](maintenance.md#软件插件与配置分别更新)
 
-Zsh 入口是 `~/.zshenv` 和 `~/.config/zsh/.zshrc`。`core.zsh` 分别加载 `zsh-autosuggestions` 和 `zsh-syntax-highlighting`，两者互不依赖。启动时不下载插件。
+| 按键 | 操作 |
+|---|---|
+| `Tab` | fzf-tab 筛选候选，继续输入过滤，Enter 确认、Esc 取消。第一次只补全公共前缀时再按一次 |
+| `→` | 光标在行尾时接受自动建议 |
+| `Ctrl+R` | 搜索命令历史，优先 Atuin |
+| `Ctrl+A/E`、`Ctrl+B/F` | 行首 / 行尾、左 / 右移一个字符 |
+| `Ctrl+W`、`Ctrl+U/K` | 删前一个词、删到行首 / 行尾 |
+| `Ctrl+X` → `Ctrl+E` | [用 Vim 编辑当前命令](#用-vim-改写还没执行的命令) |
 
-Starship 读取 `~/.config/starship.toml`。第一行以橘黄色的 `用户名@主机名` 开头，`$time` 显示时钟，`$fill` 把 `$cmd_duration` 推到右端；`min_time = 500` 只显示耗时至少半秒的命令。第二行的 `❯❯` 按退出状态变色。若想仅本机换主题，在 `local.zsh` 里设置 `export STARSHIP_CONFIG="$HOME/.config/starship.local.toml"`，再创建相应文件。
-
-手动安装或更新（需先选择并部署 Zsh）：
+### 可选命令行工具
 
 ```sh
-~/.config/zsh/bootstrap-zsh.sh           # 补装 Starship 和两个插件
-~/.config/zsh/bootstrap-zsh.sh --update  # 同时更新两个插件
+sudo apt install bat fzf ripgrep fd-find zoxide direnv libarchive-tools  # Debian / Ubuntu
+brew install bat fzf ripgrep fd zoxide direnv lsd tealdeer yazi atuin   # Homebrew
 ```
 
-原生 Emacs 键位：`Ctrl+R` 搜历史（优先 Atuin），`Ctrl+A/E` 到行首/行尾，`Ctrl+W` 删前一个词，`Ctrl+U/K` 删到行首/行尾。
+| 工具 | 用法 |
+|---|---|
+| `bat` / `batcat`、`lsd`、`tldr` | 安装后分别接管 `cat`、`ls`、`help`；`command cat 文件` 可绕过别名。`tealdeer` 提供 `tldr` 命令 |
+| `fzf`、`zoxide`、`direnv`、`atuin` | 模糊搜索、`z 目录片段` 跳转、按目录加载环境、历史搜索 |
+| `yazi`、`rg`、`fd` | 文件管理、搜索正文、搜索文件名。`rg` 包名是 `ripgrep`，部分系统用 `fdfind` 代替 `fd` |
 
-`ll` 列出详细信息，`cl` 清屏。安装 `lsd`、`bat`、`tldr` 后分别增强 `ls`、`cat`、`help`；`command cat 文件` 可以绕过别名。`z 目录片段` 使用 zoxide。Git 直接用 `git status` 等完整命令。
+检查已安装的命令用 `whence -p yazi bat batcat tldr lsd fzf rg fd fdfind zoxide direnv atuin`，查别名用 `alias cat ls help`。
+
+### Starship 的 Git 状态
+
+```text
+[bruce@thinkbook16p] [ dotfiles] [ main !2+1?3↑1] [ 18:56]    [󱎫 1s320ms]
+❯❯
+```
+
+上例中 `main` 有 2 项修改、1 项暂存、3 项未跟踪，领先上游 1 次提交。没有变化时只显示 `[ main]`。最右侧耗时达到 500 ms 才显示，`❯❯` 变红表示上一条命令失败。
+
+| 标记 | 含义 |
+|---|---|
+| `!` / `+` / `?` | 未暂存修改 / 已暂存 / 未跟踪 |
+| `✘` / `»` / `T` / `=` | 删除 / 重命名 / 类型变化 / 合并冲突 |
+| `$` | stash 条目数 |
+| `↑` / `↓` | 与本地记录的上游相比领先 / 落后的提交数；用 `git fetch` 刷新 |
+
+按状态计数，部分暂存的文件可同时出现在 `!` 和 `+`，不能相加当作唯一文件数。查看明细用 `git status -sb`，行级增删用 `git diff --stat` 和 `git diff --cached --stat`。
+
+仅本机换主题：将 `~/.config/starship.toml` 复制为 `~/.config/starship.local.toml`，在 `~/.config/zsh/local.zsh` 写 `export STARSHIP_CONFIG="$HOME/.config/starship.local.toml"` 后重开终端。
 
 ### 用 Vim 改写还没执行的命令
 
@@ -55,7 +71,7 @@ bsdtar -xf archive.zip -C unpacked # 换成其他压缩包文件名即可
 |---|---|---|
 | 历史 | `~/.local/state/zsh/history` | `XDG_STATE_HOME` |
 | 补全缓存 | `~/.cache/zsh/.zcompdump-*` | `XDG_CACHE_HOME` |
-| 两个独立插件 | `~/.local/share/zsh/plugins/` | `XDG_DATA_HOME` |
+| 三个独立插件 | `~/.local/share/zsh/plugins/` | `XDG_DATA_HOME` |
 
 旧机器若尚未迁移，新位置不存在时会沿用原有 `~/.zsh_history` 或 `~/.config/zsh/.zsh_history`。安装插件和启动 Shell 时应使用相同的 XDG 变量。用 `print -rl -- "$HISTFILE" "$ZSH_COMPDUMP" "$ZSH_PLUGIN_DIR"` 查看实际路径。历史和运行时文件不加入 chezmoi。
 
@@ -109,7 +125,14 @@ Ctrl+Shift+F1                打开 Kitty 文档
 
 ## 桌面与其他组件
 
-- **Sway**：Debian 13 的桌面依赖、LightDM 分开安装，命令见 README。保留 Fcitx5 启动/软件包，不管理其个人设置。Sway 自行启动 Waybar 和 Mako，对应用户服务通过指向 `/dev/null` 的链接屏蔽。
+Debian 13 的系统设置须单独执行。第二条仅适用于使用 LightDM 登录 Sway 的机器，会覆盖系统登录配置并启用服务。
+
+```sh
+sh "$(chezmoi source-path)/system/debian/setup-sway.sh"     # 桌面依赖、Fcitx5、用户音频服务
+sh "$(chezmoi source-path)/system/debian/setup-lightdm.sh"  # 可选：LightDM + Sway
+```
+
+- **Sway**：保留 Fcitx5 启动/软件包，不管理其个人设置。Sway 自行启动 Waybar 和 Mako，对应用户服务通过指向 `/dev/null` 的链接屏蔽。
 - **本机桌面差异**：Sway 使用 `~/.config/sway/local`、`outputs` 和 `~/.azotebg`；Niri 使用 `~/.config/niri/local.kdl`。这些文件不受管。Niri/Noctalia 二进制需单独安装；Noctalia 资源为 `~/.face`、`~/Pictures/Wallpapers`。
 - **锁屏**：Swayidle 仅息屏/挂起，不自动锁屏；使用 `Super+Ctrl+L` 锁屏，`Super+L` 向右聚焦。配置验证：`sway -C -c ~/.config/sway/config` 或 `niri validate -c ~/.config/niri/config.kdl`。
 - **XFCE**：设置默认终端和 xfce4-terminal 的登录 Shell 行为。

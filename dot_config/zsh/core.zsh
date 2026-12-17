@@ -49,9 +49,6 @@ compinit -i -d "$ZSH_COMPDUMP"
 
 # Load plugins independently, even if a previous installation was interrupted.
 ZSH_PLUGIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
-if [[ -r "$ZSH_PLUGIN_DIR/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
-    source "$ZSH_PLUGIN_DIR/zsh-autosuggestions/zsh-autosuggestions.zsh"
-fi
 
 # 加载个人别名
 if [ -f "$HOME/.config/zsh/aliases.zsh" ]; then
@@ -95,6 +92,14 @@ if (( $+commands[fzf] )); then
     done
 fi
 
+# Wrap fzf's Tab binding after compinit, before other plugins wrap ZLE widgets.
+if [[ ${ZSH_DISABLE_FZF_TAB:-0} != 1 && -r "$ZSH_PLUGIN_DIR/fzf-tab/fzf-tab.plugin.zsh" ]] && (( $+commands[fzf] )); then
+    source "$ZSH_PLUGIN_DIR/fzf-tab/fzf-tab.plugin.zsh"
+fi
+if [[ ${ZSH_DISABLE_AUTOSUGGESTIONS:-0} != 1 && -r "$ZSH_PLUGIN_DIR/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
+    source "$ZSH_PLUGIN_DIR/zsh-autosuggestions/zsh-autosuggestions.zsh"
+fi
+
 # Initialize Atuin after fzf so Ctrl-R opens Atuin history search.
 ATUIN_LOADED=0
 if (( $+commands[atuin] )); then
@@ -118,15 +123,29 @@ bindkey -M emacs '^X^E' edit-command-line
 
 # Check the running shell, not just the presence of files in the source repository.
 dotfiles-check() {
-    local failed=0 name
-    for name in _zsh_autosuggest_start _zsh_highlight; do
-        if (( $+functions[$name] )); then
+    local failed=0 name flag
+    for name flag in _zsh_autosuggest_start ZSH_DISABLE_AUTOSUGGESTIONS _zsh_highlight ZSH_DISABLE_HIGHLIGHTING; do
+        if [[ ${(P)flag} == 1 ]]; then
+            print -r -- "[OFF] $name"
+        elif (( $+functions[$name] )); then
             print -r -- "[OK] $name"
         else
             print -r -- "[FAIL] $name 未加载；运行 ~/.config/zsh/bootstrap-zsh.sh 后重开终端"
             failed=1
         fi
     done
+    if [[ ${ZSH_DISABLE_FZF_TAB:-0} == 1 ]]; then
+        print -r -- '[OFF] fzf-tab'
+    elif (( ! $+commands[fzf] )); then
+        print -r -- '[SKIP] fzf-tab：需安装 fzf 才能启用'
+    elif [[ $(bindkey '^I') == *fzf-tab-complete ]]; then
+        print -r -- '[OK] fzf-tab'
+    elif (( $+functions[enable-fzf-tab] )); then
+        print -r -- '[OFF] fzf-tab：运行 enable-fzf-tab 可恢复 Tab 绑定'
+    else
+        print -r -- '[FAIL] fzf-tab 未加载；运行 ~/.config/zsh/bootstrap-zsh.sh 后重开终端'
+        failed=1
+    fi
     if [[ $(bindkey '^X^E') == *edit-command-line ]] && command -v "${VISUAL:-${EDITOR:-vi}}" >/dev/null; then
         print -r -- "[OK] Ctrl+X Ctrl+E → ${VISUAL:-${EDITOR:-vi}}"
     else
@@ -151,6 +170,6 @@ if (( $+commands[starship] )); then
 fi
 
 # Syntax highlighting must be loaded after all other ZLE widgets and hooks.
-if [[ -r "$ZSH_PLUGIN_DIR/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then
+if [[ ${ZSH_DISABLE_HIGHLIGHTING:-0} != 1 && -r "$ZSH_PLUGIN_DIR/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then
     source "$ZSH_PLUGIN_DIR/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 fi

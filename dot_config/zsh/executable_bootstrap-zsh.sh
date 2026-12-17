@@ -45,10 +45,15 @@ install_plugin() {
     name=$1
     dest="$plugins/$name"
     url="https://github.com/zsh-users/$name.git"
+    entry="$name.zsh"
+    if [ "$name" = fzf-tab ]; then
+        url=https://github.com/Aloxaf/fzf-tab.git
+        entry=fzf-tab.plugin.zsh
+    fi
     old="$data/zim/modules/$name"
     if [ ! -e "$dest" ]; then
         # Reuse complete Git checkouts from earlier deployments, not Zim's init.zsh.
-        if [ -d "$old/.git" ] && [ -s "$old/$name.zsh" ] && [ "$(git -C "$old" remote get-url origin)" = "$url" ]; then
+        if [ -d "$old/.git" ] && [ -s "$old/$entry" ] && [ "$(git -C "$old" remote get-url origin)" = "$url" ]; then
             echo "[Zsh] 从旧安装复用 $name"
             git clone --no-hardlinks "$old" "$dest" || return 1
             git -C "$dest" remote set-url origin "$url" || return 1
@@ -61,16 +66,19 @@ install_plugin() {
         [ -d "$dest/.git" ] || return 1
         retry git -C "$dest" pull --ff-only || return 1
     fi
-    [ -s "$dest/$name.zsh" ] || return 1
+    [ -s "$dest/$entry" ] || return 1
     echo "[OK] $name"
 }
 
 failed=0
-for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+for plugin in zsh-autosuggestions zsh-syntax-highlighting fzf-tab; do
     if ! install_plugin "$plugin"; then
         echo "[FAIL] $plugin：检查网络和 $plugins/$plugin，修复后重新运行本脚本。" >&2
         failed=1
     fi
 done
+if ! command -v fzf >/dev/null; then
+    echo '[fzf-tab] 未找到 fzf，安装 fzf 并重开终端后即可启用。'
+fi
 echo '[Zsh] 运行 exec zsh -l，然后用 dotfiles-check 验证。'
 exit "$failed"

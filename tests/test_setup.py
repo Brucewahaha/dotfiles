@@ -108,7 +108,12 @@ name=${5##*/}
 echo "$name" >> "$HOME/clones"
 if [ "$name" = zsh-autosuggestions ] && [ -f "$HOME/offline" ]; then exit 1; fi
 mkdir -p "$5/.git"
-echo '# plugin' > "$5/$name.zsh"
+if [ "$name" = fzf-tab ]; then
+    [ "$4" = https://github.com/Aloxaf/fzf-tab.git ] || exit 1
+    echo '# plugin' > "$5/fzf-tab.plugin.zsh"
+else
+    echo '# plugin' > "$5/$name.zsh"
+fi
 ''')
         git.chmod(0o755)
         curl = self.root / 'curl'
@@ -135,14 +140,14 @@ EOF
             with self.assertRaises(subprocess.CalledProcessError):
                 self.cm('apply')
             self.assertEqual((self.home / 'clones').read_text().splitlines(),
-                             ['zsh-autosuggestions'] * 3 + ['zsh-syntax-highlighting'])
+                             ['zsh-autosuggestions'] * 3 + ['zsh-syntax-highlighting', 'fzf-tab'])
             (self.home / 'offline').unlink()
             self.cm('apply')
             self.cm('apply')
             subprocess.run([self.home / '.config/zsh/bootstrap-zsh.sh'], check=True, capture_output=True)
         self.assertEqual((self.home / 'downloads').read_text().splitlines(), ['download'])
         self.assertEqual((self.home / 'clones').read_text().splitlines(),
-                         ['zsh-autosuggestions'] * 3 + ['zsh-syntax-highlighting', 'zsh-autosuggestions'])
+                         ['zsh-autosuggestions'] * 3 + ['zsh-syntax-highlighting', 'fzf-tab', 'zsh-autosuggestions'])
 
 
 if __name__ == '__main__':
